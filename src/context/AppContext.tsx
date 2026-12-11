@@ -1,0 +1,181 @@
+import React, { createContext, useContext, useMemo, useState } from 'react';
+import {
+  DEFAULT_USER_PROFILE,
+  INITIAL_EXERCISES,
+  INITIAL_MEALS,
+} from '../data/mockData';
+import {
+  ExerciseItem,
+  MealCategory,
+  MealItem,
+  ScannedFoodPreset,
+  UserProfile,
+} from '../types/health';
+
+interface AppContextValue {
+  isAuthenticated: boolean;
+  profile: UserProfile;
+  stepsToday: number;
+  activeCaloriesBurned: number;
+  waterMl: number;
+  waterLog: { id: string; amountMl: number; time: string }[];
+  meals: MealItem[];
+  exercises: ExerciseItem[];
+  signIn: (email: string, name?: string) => void;
+  signOut: () => void;
+  updateProfile: (updates: Partial<UserProfile>) => void;
+  addWater: (deltaMl: number) => void;
+  toggleMealCompleted: (id: string) => void;
+  addCustomMeal: (meal: {
+    name: string;
+    category: MealCategory;
+    calories: number;
+    proteinG: number;
+    carbsG: number;
+    fatG: number;
+  }) => void;
+  addScannedFood: (preset: ScannedFoodPreset, category?: MealCategory) => void;
+  toggleExerciseCompleted: (id: string) => void;
+}
+
+const AppContext = createContext<AppContextValue | undefined>(undefined);
+
+function formatNowTime(): string {
+  const now = new Date();
+  return now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+
+export function AppProvider({ children }: { children: React.ReactNode }) {
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [profile, setProfile] = useState<UserProfile>(DEFAULT_USER_PROFILE);
+  const [stepsToday] = useState(8420);
+  const [waterMl, setWaterMl] = useState(2000);
+  const [waterLog, setWaterLog] = useState([
+    { id: 'w1', amountMl: 500, time: '07:40 AM' },
+    { id: 'w2', amountMl: 500, time: '11:15 AM' },
+    { id: 'w3', amountMl: 500, time: '02:30 PM' },
+    { id: 'w4', amountMl: 500, time: '05:20 PM' },
+  ]);
+  const [meals, setMeals] = useState<MealItem[]>(INITIAL_MEALS);
+  const [exercises, setExercises] = useState<ExerciseItem[]>(INITIAL_EXERCISES);
+
+  const activeCaloriesBurned = useMemo(() => {
+    const workoutCalories = exercises
+      .filter((item) => item.completed)
+      .reduce((sum, item) => sum + item.calories, 0);
+    return 285 + workoutCalories;
+  }, [exercises]);
+
+  const signIn = (email: string, name?: string) => {
+    setIsAuthenticated(true);
+    setProfile((prev) => ({
+      ...prev,
+      email: email.trim() || prev.email,
+      name: name?.trim() ? name.trim() : prev.name,
+    }));
+  };
+
+  const signOut = () => {
+    setIsAuthenticated(false);
+  };
+
+  const updateProfile = (updates: Partial<UserProfile>) => {
+    setProfile((prev) => ({ ...prev, ...updates }));
+  };
+
+  const addWater = (deltaMl: number) => {
+    setWaterMl((prev) => Math.max(0, Math.min(5000, prev + deltaMl)));
+    if (deltaMl > 0) {
+      setWaterLog((prev) => [
+        { id: `w-${Date.now()}`, amountMl: deltaMl, time: formatNowTime() },
+        ...prev,
+      ]);
+    }
+  };
+
+  const toggleMealCompleted = (id: string) => {
+    setMeals((prev) =>
+      prev.map((meal) =>
+        meal.id === id ? { ...meal, completed: !meal.completed } : meal
+      )
+    );
+  };
+
+  const addCustomMeal = (meal: {
+    name: string;
+    category: MealCategory;
+    calories: number;
+    proteinG: number;
+    carbsG: number;
+    fatG: number;
+  }) => {
+    const next: MealItem = {
+      id: `m-${Date.now()}`,
+      ...meal,
+      time: formatNowTime(),
+      completed: true,
+    };
+    setMeals((prev) => [next, ...prev]);
+  };
+
+  const addScannedFood = (
+    preset: ScannedFoodPreset,
+    category: MealCategory = 'Snack'
+  ) => {
+    addCustomMeal({
+      name: preset.name,
+      category,
+      calories: preset.calories,
+      proteinG: preset.proteinG,
+      carbsG: preset.carbsG,
+      fatG: preset.fatG,
+    });
+  };
+
+  const toggleExerciseCompleted = (id: string) => {
+    setExercises((prev) =>
+      prev.map((ex) => (ex.id === id ? { ...ex, completed: !ex.completed } : ex))
+    );
+  };
+
+  const value = useMemo(
+    () => ({
+      isAuthenticated,
+      profile,
+      stepsToday,
+      activeCaloriesBurned,
+      waterMl,
+      waterLog,
+      meals,
+      exercises,
+      signIn,
+      signOut,
+      updateProfile,
+      addWater,
+      toggleMealCompleted,
+      addCustomMeal,
+      addScannedFood,
+      toggleExerciseCompleted,
+    }),
+    [
+      isAuthenticated,
+      profile,
+      stepsToday,
+      activeCaloriesBurned,
+      waterMl,
+      waterLog,
+      meals,
+      exercises,
+    ]
+  );
+
+  return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
+}
+
+export function useAppContext(): AppContextValue {
+  const ctx = useContext(AppContext);
+  if (!ctx) {
+    throw new Error('useAppContext must be used inside AppProvider');
+  }
+  return ctx;
+}
