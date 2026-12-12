@@ -10,7 +10,7 @@ import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { RootStackParamList } from '../types/navigation';
 import { ActivityLevel, FitnessGoal } from '../types/health';
-import { COLORS, RADIUS, SPACING } from '../theme/colors';
+import { RADIUS, SPACING } from '../theme/colors';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { useAppContext } from '../context/AppContext';
 
@@ -31,11 +31,14 @@ const ACTIVITY_LEVELS: ActivityLevel[] = [
 ];
 
 export function ProfileSetupScreen({ navigation, route }: Props) {
-  const { profile, updateProfile } = useAppContext();
+  const { theme, themeMode, toggleTheme, profile, updateProfile } =
+    useAppContext();
   const isEditing = route.params?.isEditing ?? false;
 
   const [name, setName] = useState(profile.name);
-  const [gender, setGender] = useState<'Male' | 'Female' | 'Other'>(profile.gender);
+  const [gender, setGender] = useState<'Male' | 'Female' | 'Other'>(
+    profile.gender
+  );
   const [age, setAge] = useState(profile.age);
   const [heightCm, setHeightCm] = useState(profile.heightCm);
   const [weightKg, setWeightKg] = useState(profile.weightKg);
@@ -52,11 +55,7 @@ export function ProfileSetupScreen({ navigation, route }: Props) {
 
   const handleSave = () => {
     const calorieBase =
-      goal === 'Lose Weight'
-        ? 1950
-        : goal === 'Build Muscle'
-        ? 2450
-        : 2200;
+      goal === 'Lose Weight' ? 1950 : goal === 'Build Muscle' ? 2450 : 2200;
 
     updateProfile({
       name: name.trim() || profile.name,
@@ -80,19 +79,56 @@ export function ProfileSetupScreen({ navigation, route }: Props) {
   return (
     <ScreenContainer
       title="User Profile Setup"
-      subtitle="Personalize your daily targets and biometrics"
+      subtitle="Personalize your daily targets & appearance"
       onBack={isEditing ? () => navigation.goBack() : undefined}
+      showThemeToggle
     >
+      <View
+        style={[
+          styles.themeCard,
+          { backgroundColor: theme.surface, borderColor: theme.border },
+        ]}
+      >
+        <View>
+          <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
+            Appearance
+          </Text>
+          <Text style={[styles.themeSub, { color: theme.textSecondary }]}>
+            {themeMode === 'dark' ? 'Dark Olive-Charcoal' : 'Light Alabaster-Stone'}
+          </Text>
+        </View>
+        <TouchableOpacity
+          style={[styles.themePillBtn, { backgroundColor: theme.contrastBg }]}
+          onPress={toggleTheme}
+        >
+          <Ionicons
+            name={themeMode === 'dark' ? 'sunny-outline' : 'moon-outline'}
+            size={15}
+            color={theme.onContrast}
+          />
+          <Text style={[styles.themePillText, { color: theme.onContrast }]}>
+            {themeMode === 'dark' ? 'Switch Light' : 'Switch Dark'}
+          </Text>
+        </TouchableOpacity>
+      </View>
+
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Display Name & Gender</Text>
-        <View style={styles.inputWrap}>
-          <Ionicons name="person-outline" size={18} color={COLORS.textMuted} />
+        <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
+          Display Name & Gender
+        </Text>
+        <View
+          style={[
+            styles.inputWrap,
+            { backgroundColor: theme.surface, borderColor: theme.border },
+          ]}
+        >
+          <Ionicons name="person-outline" size={18} color={theme.textMuted} />
           <TextInput
             value={name}
             onChangeText={setName}
             placeholder="Your name"
-            placeholderTextColor={COLORS.textMuted}
-            style={styles.input}
+            placeholderTextColor={theme.textMuted}
+            style={[styles.input, { color: theme.textPrimary }]}
           />
         </View>
         <View style={styles.chipRow}>
@@ -101,10 +137,21 @@ export function ProfileSetupScreen({ navigation, route }: Props) {
             return (
               <TouchableOpacity
                 key={item}
-                style={[styles.chip, active && styles.chipActive]}
+                style={[
+                  styles.chip,
+                  {
+                    backgroundColor: active ? theme.accent : theme.surface,
+                    borderColor: active ? theme.accent : theme.border,
+                  },
+                ]}
                 onPress={() => setGender(item)}
               >
-                <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                <Text
+                  style={[
+                    styles.chipText,
+                    { color: active ? theme.onAccent : theme.textSecondary },
+                  ]}
+                >
                   {item}
                 </Text>
               </TouchableOpacity>
@@ -115,9 +162,13 @@ export function ProfileSetupScreen({ navigation, route }: Props) {
 
       <View style={styles.section}>
         <View style={styles.rowBetween}>
-          <Text style={styles.sectionTitle}>Body Measurements</Text>
-          <View style={styles.bmiBadge}>
-            <Text style={styles.bmiText}>BMI {bmi}</Text>
+          <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
+            Body Measurements
+          </Text>
+          <View style={[styles.bmiBadge, { backgroundColor: theme.accentSoft }]}>
+            <Text style={[styles.bmiText, { color: theme.textPrimary }]}>
+              BMI {bmi}
+            </Text>
           </View>
         </View>
 
@@ -147,23 +198,36 @@ export function ProfileSetupScreen({ navigation, route }: Props) {
       </View>
 
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Primary Fitness Goal</Text>
+        <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
+          Primary Fitness Goal
+        </Text>
         <View style={styles.goalsGrid}>
           {GOALS.map((g) => {
             const active = goal === g.label;
             return (
               <TouchableOpacity
                 key={g.label}
-                style={[styles.goalCard, active && styles.goalCardActive]}
+                style={[
+                  styles.goalCard,
+                  {
+                    backgroundColor: active ? theme.accent : theme.surface,
+                    borderColor: active ? theme.accent : theme.border,
+                  },
+                ]}
                 onPress={() => setGoal(g.label)}
                 activeOpacity={0.85}
               >
                 <Ionicons
                   name={g.icon}
                   size={20}
-                  color={active ? COLORS.bg : COLORS.lime}
+                  color={active ? theme.onAccent : theme.textPrimary}
                 />
-                <Text style={[styles.goalText, active && styles.goalTextActive]}>
+                <Text
+                  style={[
+                    styles.goalText,
+                    { color: active ? theme.onAccent : theme.textPrimary },
+                  ]}
+                >
                   {g.label}
                 </Text>
               </TouchableOpacity>
@@ -173,17 +237,30 @@ export function ProfileSetupScreen({ navigation, route }: Props) {
       </View>
 
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Activity Level</Text>
+        <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
+          Activity Level
+        </Text>
         <View style={styles.chipRow}>
           {ACTIVITY_LEVELS.map((lvl) => {
             const active = activityLevel === lvl;
             return (
               <TouchableOpacity
                 key={lvl}
-                style={[styles.chip, active && styles.chipActive]}
+                style={[
+                  styles.chip,
+                  {
+                    backgroundColor: active ? theme.contrastBg : theme.surface,
+                    borderColor: active ? theme.contrastBg : theme.border,
+                  },
+                ]}
                 onPress={() => setActivityLevel(lvl)}
               >
-                <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                <Text
+                  style={[
+                    styles.chipText,
+                    { color: active ? theme.onContrast : theme.textSecondary },
+                  ]}
+                >
                   {lvl}
                 </Text>
               </TouchableOpacity>
@@ -193,38 +270,47 @@ export function ProfileSetupScreen({ navigation, route }: Props) {
       </View>
 
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Daily Step Target</Text>
-        <View style={styles.stepGoalCard}>
+        <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
+          Daily Step Target
+        </Text>
+        <View
+          style={[
+            styles.stepGoalCard,
+            { backgroundColor: theme.surface, borderColor: theme.border },
+          ]}
+        >
           <TouchableOpacity
-            style={styles.roundBtn}
+            style={[styles.roundBtn, { backgroundColor: theme.surfaceAlt }]}
             onPress={() => setStepGoal((v) => Math.max(4000, v - 1000))}
           >
-            <Ionicons name="remove" size={18} color={COLORS.textPrimary} />
+            <Ionicons name="remove" size={18} color={theme.textPrimary} />
           </TouchableOpacity>
           <View style={styles.stepGoalCenter}>
-            <Text style={styles.stepGoalValue}>
+            <Text style={[styles.stepGoalValue, { color: theme.textPrimary }]}>
               {stepGoal.toLocaleString()}
             </Text>
-            <Text style={styles.stepGoalUnit}>steps / day</Text>
+            <Text style={[styles.stepGoalUnit, { color: theme.textSecondary }]}>
+              steps / day
+            </Text>
           </View>
           <TouchableOpacity
-            style={styles.roundBtn}
+            style={[styles.roundBtn, { backgroundColor: theme.surfaceAlt }]}
             onPress={() => setStepGoal((v) => Math.min(25000, v + 1000))}
           >
-            <Ionicons name="add" size={18} color={COLORS.textPrimary} />
+            <Ionicons name="add" size={18} color={theme.textPrimary} />
           </TouchableOpacity>
         </View>
       </View>
 
       <TouchableOpacity
-        style={styles.saveBtn}
+        style={[styles.saveBtn, { backgroundColor: theme.accent }]}
         onPress={handleSave}
         activeOpacity={0.88}
       >
-        <Text style={styles.saveBtnText}>
+        <Text style={[styles.saveBtnText, { color: theme.onAccent }]}>
           {isEditing ? 'Save Profile Changes' : 'Launch My Dashboard'}
         </Text>
-        <Ionicons name="checkmark-circle" size={20} color={COLORS.bg} />
+        <Ionicons name="checkmark-circle" size={20} color={theme.onAccent} />
       </TouchableOpacity>
     </ScreenContainer>
   );
@@ -243,18 +329,35 @@ function StepperCard({
   onMinus: () => void;
   onPlus: () => void;
 }) {
+  const { theme } = useAppContext();
   return (
-    <View style={styles.stepperCard}>
-      <Text style={styles.stepperLabel}>{label}</Text>
-      <Text style={styles.stepperVal}>
-        {value} <Text style={styles.stepperUnit}>{unit}</Text>
+    <View
+      style={[
+        styles.stepperCard,
+        { backgroundColor: theme.surface, borderColor: theme.border },
+      ]}
+    >
+      <Text style={[styles.stepperLabel, { color: theme.textSecondary }]}>
+        {label}
+      </Text>
+      <Text style={[styles.stepperVal, { color: theme.textPrimary }]}>
+        {value}{' '}
+        <Text style={[styles.stepperUnit, { color: theme.textMuted }]}>
+          {unit}
+        </Text>
       </Text>
       <View style={styles.stepperBtns}>
-        <TouchableOpacity style={styles.miniBtn} onPress={onMinus}>
-          <Ionicons name="remove" size={14} color={COLORS.textPrimary} />
+        <TouchableOpacity
+          style={[styles.miniBtn, { backgroundColor: theme.surfaceAlt }]}
+          onPress={onMinus}
+        >
+          <Ionicons name="remove" size={14} color={theme.textPrimary} />
         </TouchableOpacity>
-        <TouchableOpacity style={styles.miniBtn} onPress={onPlus}>
-          <Ionicons name="add" size={14} color={COLORS.textPrimary} />
+        <TouchableOpacity
+          style={[styles.miniBtn, { backgroundColor: theme.surfaceAlt }]}
+          onPress={onPlus}
+        >
+          <Ionicons name="add" size={14} color={theme.textPrimary} />
         </TouchableOpacity>
       </View>
     </View>
@@ -262,6 +365,31 @@ function StepperCard({
 }
 
 const styles = StyleSheet.create({
+  themeCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderRadius: RADIUS.lg,
+    borderWidth: 1,
+    padding: SPACING.lg,
+    marginBottom: SPACING.xl,
+  },
+  themeSub: {
+    fontSize: 12,
+    marginTop: 2,
+  },
+  themePillBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 13,
+    paddingVertical: 8,
+    borderRadius: RADIUS.pill,
+  },
+  themePillText: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
   section: {
     marginBottom: SPACING.xl,
     gap: SPACING.md,
@@ -269,7 +397,6 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 14,
     fontWeight: '700',
-    color: COLORS.textPrimary,
   },
   rowBetween: {
     flexDirection: 'row',
@@ -277,7 +404,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   bmiBadge: {
-    backgroundColor: COLORS.emeraldGlow,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: RADIUS.pill,
@@ -285,22 +411,18 @@ const styles = StyleSheet.create({
   bmiText: {
     fontSize: 12,
     fontWeight: '700',
-    color: COLORS.emerald,
   },
   inputWrap: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.sm,
-    backgroundColor: COLORS.surface,
     borderWidth: 1,
-    borderColor: COLORS.border,
     borderRadius: RADIUS.md,
     paddingHorizontal: SPACING.md,
     height: 48,
   },
   input: {
     flex: 1,
-    color: COLORS.textPrimary,
     fontSize: 15,
   },
   chipRow: {
@@ -312,22 +434,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 9,
     borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.surface,
     borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  chipActive: {
-    backgroundColor: COLORS.lime,
-    borderColor: COLORS.lime,
   },
   chipText: {
     fontSize: 13,
-    fontWeight: '600',
-    color: COLORS.textSecondary,
-  },
-  chipTextActive: {
-    color: COLORS.bg,
-    fontWeight: '800',
+    fontWeight: '700',
   },
   steppersRow: {
     flexDirection: 'row',
@@ -335,9 +446,7 @@ const styles = StyleSheet.create({
   },
   stepperCard: {
     flex: 1,
-    backgroundColor: COLORS.surface,
     borderWidth: 1,
-    borderColor: COLORS.border,
     borderRadius: RADIUS.lg,
     padding: SPACING.md,
     alignItems: 'center',
@@ -346,17 +455,14 @@ const styles = StyleSheet.create({
   stepperLabel: {
     fontSize: 11,
     fontWeight: '600',
-    color: COLORS.textSecondary,
   },
   stepperVal: {
     fontSize: 18,
     fontWeight: '800',
-    color: COLORS.textPrimary,
   },
   stepperUnit: {
     fontSize: 11,
     fontWeight: '600',
-    color: COLORS.textMuted,
   },
   stepperBtns: {
     flexDirection: 'row',
@@ -366,7 +472,6 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: COLORS.surfaceAlt,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -377,57 +482,37 @@ const styles = StyleSheet.create({
   },
   goalCard: {
     width: '48.5%',
-    backgroundColor: COLORS.surface,
     borderWidth: 1,
-    borderColor: COLORS.border,
     borderRadius: RADIUS.lg,
     padding: SPACING.lg,
     gap: 10,
   },
-  goalCardActive: {
-    backgroundColor: COLORS.lime,
-    borderColor: COLORS.lime,
-  },
   goalText: {
     fontSize: 13,
     fontWeight: '700',
-    color: COLORS.textPrimary,
-  },
-  goalTextActive: {
-    color: COLORS.bg,
   },
   stepGoalCard: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: COLORS.surface,
     borderRadius: RADIUS.lg,
     borderWidth: 1,
-    borderColor: COLORS.border,
     padding: SPACING.lg,
   },
   roundBtn: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: COLORS.surfaceAlt,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  stepGoalCenter: {
-    alignItems: 'center',
-  },
+  stepGoalCenter: { alignItems: 'center' },
   stepGoalValue: {
     fontSize: 24,
     fontWeight: '800',
-    color: COLORS.lime,
   },
-  stepGoalUnit: {
-    fontSize: 12,
-    color: COLORS.textSecondary,
-  },
+  stepGoalUnit: { fontSize: 12 },
   saveBtn: {
-    backgroundColor: COLORS.lime,
     borderRadius: RADIUS.pill,
     paddingVertical: 16,
     flexDirection: 'row',
@@ -439,6 +524,5 @@ const styles = StyleSheet.create({
   saveBtnText: {
     fontSize: 16,
     fontWeight: '800',
-    color: COLORS.bg,
   },
 });

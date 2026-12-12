@@ -11,20 +11,22 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { RootStackParamList } from '../types/navigation';
-import { COLORS, RADIUS, SPACING } from '../theme/colors';
+import { RADIUS, SPACING } from '../theme/colors';
 import { RingProgress } from '../components/RingProgress';
+import { useAppContext } from '../context/AppContext';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Splash'>;
 
 export function SplashScreen({ navigation }: Props) {
+  const { theme, themeMode, toggleTheme } = useAppContext();
   const fadeAnim = useRef(new Animated.Value(0)).current;
-  const scaleAnim = useRef(new Animated.Value(0.9)).current;
+  const scaleAnim = useRef(new Animated.Value(0.92)).current;
 
   useEffect(() => {
     Animated.parallel([
       Animated.timing(fadeAnim, {
         toValue: 1,
-        duration: 650,
+        duration: 600,
         useNativeDriver: true,
       }),
       Animated.spring(scaleAnim, {
@@ -37,15 +39,37 @@ export function SplashScreen({ navigation }: Props) {
 
   return (
     <LinearGradient
-      colors={['#07090D', '#0D141E', '#0A0D12']}
+      colors={[theme.bgGradientTop, theme.bg, theme.bgGradientBottom]}
       style={styles.container}
     >
       <SafeAreaView style={styles.safeArea}>
-        <View style={styles.topTagRow}>
-          <View style={styles.pill}>
-            <View style={styles.dot} />
-            <Text style={styles.pillText}>SMART WELLNESS OS</Text>
+        <View style={styles.topRow}>
+          <View
+            style={[
+              styles.pill,
+              { backgroundColor: theme.surface, borderColor: theme.border },
+            ]}
+          >
+            <View style={[styles.dot, { backgroundColor: theme.accent }]} />
+            <Text style={[styles.pillText, { color: theme.textSecondary }]}>
+              VITALPULSE OS
+            </Text>
           </View>
+
+          <TouchableOpacity
+            onPress={toggleTheme}
+            style={[
+              styles.themeBtn,
+              { backgroundColor: theme.surface, borderColor: theme.border },
+            ]}
+            accessibilityLabel="Toggle theme"
+          >
+            <Ionicons
+              name={themeMode === 'dark' ? 'sunny-outline' : 'moon-outline'}
+              size={18}
+              color={theme.textPrimary}
+            />
+          </TouchableOpacity>
         </View>
 
         <Animated.View
@@ -54,33 +78,57 @@ export function SplashScreen({ navigation }: Props) {
             { opacity: fadeAnim, transform: [{ scale: scaleAnim }] },
           ]}
         >
-          <View style={styles.ringGlow}>
+          <View
+            style={[styles.ringGlow, { backgroundColor: theme.accentSoft }]}
+          >
             <RingProgress
-              size={146}
+              size={140}
               strokeWidth={10}
               progress={0.82}
-              color={COLORS.lime}
-              trackColor={COLORS.surfaceAlt}
+              color={theme.accent}
+              trackColor={theme.surfaceAlt}
             >
-              <View style={styles.logoInner}>
-                <Ionicons name="pulse" size={44} color={COLORS.lime} />
+              <View
+                style={[
+                  styles.logoInner,
+                  {
+                    backgroundColor: theme.surface,
+                    borderColor: theme.border,
+                  },
+                ]}
+              >
+                <Ionicons name="pulse" size={42} color={theme.accent} />
               </View>
             </RingProgress>
           </View>
 
-          <Text style={styles.brand}>
-            Vital<Text style={styles.brandAccent}>Pulse</Text>
+          <Text style={[styles.brand, { color: theme.textPrimary }]}>
+            Vital<Text style={{ color: theme.accent }}>Pulse</Text>
           </Text>
-          <Text style={styles.tagline}>
-            Track every step, meal, heartbeat, and posture check in one unified
-            performance hub.
+          <Text style={[styles.tagline, { color: theme.textSecondary }]}>
+            Precision daily tracking for biometrics, nutrition, recovery, and
+            posture alignment.
           </Text>
 
           <View style={styles.featurePills}>
-            {['Biometrics', 'AI Food Scan', 'Posture Coach'].map((label) => (
-              <View key={label} style={styles.featureChip}>
-                <Ionicons name="checkmark-circle" size={14} color={COLORS.emerald} />
-                <Text style={styles.featureText}>{label}</Text>
+            {['Biometrics', 'Food Scan', 'Posture Check'].map((label) => (
+              <View
+                key={label}
+                style={[
+                  styles.featureChip,
+                  { backgroundColor: theme.surface, borderColor: theme.border },
+                ]}
+              >
+                <Ionicons
+                  name="checkmark-circle"
+                  size={14}
+                  color={theme.accent}
+                />
+                <Text
+                  style={[styles.featureText, { color: theme.textPrimary }]}
+                >
+                  {label}
+                </Text>
               </View>
             ))}
           </View>
@@ -88,22 +136,28 @@ export function SplashScreen({ navigation }: Props) {
 
         <View style={styles.footer}>
           <TouchableOpacity
-            style={styles.primaryBtn}
+            style={[styles.primaryBtn, { backgroundColor: theme.accent }]}
             activeOpacity={0.86}
-            onPress={() => navigation.replace('Auth', { initialMode: 'register' })}
+            onPress={() =>
+              navigation.replace('Auth', { initialMode: 'register' })
+            }
           >
-            <Text style={styles.primaryBtnText}>Get Started</Text>
-            <Ionicons name="arrow-forward" size={18} color={COLORS.bg} />
+            <Text style={[styles.primaryBtnText, { color: theme.onAccent }]}>
+              Get Started
+            </Text>
+            <Ionicons name="arrow-forward" size={18} color={theme.onAccent} />
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={styles.secondaryBtn}
-            activeOpacity={0.8}
+            style={[
+              styles.secondaryBtn,
+              { backgroundColor: theme.contrastBg },
+            ]}
+            activeOpacity={0.84}
             onPress={() => navigation.replace('Auth', { initialMode: 'login' })}
           >
-            <Text style={styles.secondaryBtnText}>
-              Already have an account?{' '}
-              <Text style={styles.secondaryAccent}>Sign In</Text>
+            <Text style={[styles.secondaryBtnText, { color: theme.onContrast }]}>
+              Sign In
             </Text>
           </TouchableOpacity>
         </View>
@@ -120,32 +174,38 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingVertical: SPACING.xl,
   },
-  topTagRow: {
+  topRow: {
+    flexDirection: 'row',
     alignItems: 'center',
-    marginTop: SPACING.sm,
+    justifyContent: 'space-between',
+    marginTop: SPACING.xs,
   },
   pill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
     paddingHorizontal: 14,
-    paddingVertical: 7,
+    paddingVertical: 8,
     borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.surface,
     borderWidth: 1,
-    borderColor: COLORS.border,
   },
   dot: {
-    width: 8,
-    height: 8,
+    width: 7,
+    height: 7,
     borderRadius: 4,
-    backgroundColor: COLORS.lime,
   },
   pillText: {
     fontSize: 11,
     fontWeight: '700',
     letterSpacing: 1.1,
-    color: COLORS.textSecondary,
+  },
+  themeBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   centerBlock: {
     alignItems: 'center',
@@ -153,35 +213,27 @@ const styles = StyleSheet.create({
   ringGlow: {
     padding: 14,
     borderRadius: 999,
-    backgroundColor: 'rgba(184, 255, 60, 0.06)',
     marginBottom: SPACING.xl,
   },
   logoInner: {
-    width: 96,
-    height: 96,
-    borderRadius: 48,
-    backgroundColor: COLORS.surface,
+    width: 92,
+    height: 92,
+    borderRadius: 46,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: COLORS.border,
   },
   brand: {
     fontSize: 38,
     fontWeight: '800',
-    color: COLORS.textPrimary,
     letterSpacing: -1,
   },
-  brandAccent: {
-    color: COLORS.lime,
-  },
   tagline: {
-    fontSize: 15,
-    lineHeight: 22,
-    color: COLORS.textSecondary,
+    fontSize: 14,
+    lineHeight: 21,
     textAlign: 'center',
     marginTop: SPACING.md,
-    maxWidth: 310,
+    maxWidth: 300,
   },
   featurePills: {
     flexDirection: 'row',
@@ -194,8 +246,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: COLORS.surface,
-    borderColor: COLORS.border,
     borderWidth: 1,
     paddingHorizontal: 12,
     paddingVertical: 7,
@@ -204,36 +254,33 @@ const styles = StyleSheet.create({
   featureText: {
     fontSize: 12,
     fontWeight: '600',
-    color: COLORS.textPrimary,
   },
   footer: {
+    flexDirection: 'row',
     gap: SPACING.md,
   },
   primaryBtn: {
-    backgroundColor: COLORS.lime,
+    flex: 1.35,
     borderRadius: RADIUS.pill,
     paddingVertical: 16,
-    paddingHorizontal: 24,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
   },
   primaryBtnText: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '800',
-    color: COLORS.bg,
   },
   secondaryBtn: {
-    paddingVertical: 10,
+    flex: 1,
+    borderRadius: RADIUS.pill,
+    paddingVertical: 16,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   secondaryBtnText: {
-    fontSize: 14,
-    color: COLORS.textSecondary,
-  },
-  secondaryAccent: {
-    color: COLORS.lime,
+    fontSize: 15,
     fontWeight: '700',
   },
 });

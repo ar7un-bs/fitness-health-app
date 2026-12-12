@@ -1,12 +1,12 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
-import { COLORS } from '../theme/colors';
+import { useAppContext } from '../context/AppContext';
 
 interface RingProgressProps {
   size: number;
   strokeWidth: number;
-  progress: number; // 0 to 1
+  progress: number;
   color?: string;
   trackColor?: string;
   children?: React.ReactNode;
@@ -16,10 +16,13 @@ export function RingProgress({
   size,
   strokeWidth,
   progress,
-  color = COLORS.lime,
-  trackColor = COLORS.surfaceAlt,
+  color,
+  trackColor,
   children,
 }: RingProgressProps) {
+  const { theme } = useAppContext();
+  const activeColor = color ?? theme.accent;
+  const activeTrack = trackColor ?? theme.surfaceAlt;
   const clamped = Math.max(0, Math.min(1, progress));
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
@@ -32,7 +35,7 @@ export function RingProgress({
           cx={size / 2}
           cy={size / 2}
           r={radius}
-          stroke={trackColor}
+          stroke={activeTrack}
           strokeWidth={strokeWidth}
           fill="none"
         />
@@ -40,7 +43,7 @@ export function RingProgress({
           cx={size / 2}
           cy={size / 2}
           r={radius}
-          stroke={color}
+          stroke={activeColor}
           strokeWidth={strokeWidth}
           strokeDasharray={`${circumference} ${circumference}`}
           strokeDashoffset={strokeDashoffset}

@@ -11,14 +11,14 @@ import {
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { RootStackParamList } from '../types/navigation';
-import { COLORS, RADIUS, SPACING } from '../theme/colors';
+import { RADIUS, SPACING } from '../theme/colors';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { useAppContext } from '../context/AppContext';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Auth'>;
 
 export function AuthScreen({ navigation, route }: Props) {
-  const { signIn } = useAppContext();
+  const { theme, signIn } = useAppContext();
   const [mode, setMode] = useState<'login' | 'register'>(
     route.params?.initialMode ?? 'login'
   );
@@ -54,16 +54,19 @@ export function AuthScreen({ navigation, route }: Props) {
   return (
     <ScreenContainer
       title={mode === 'login' ? 'Welcome Back' : 'Create Account'}
-      subtitle="Sync your daily fitness, nutrition, and recovery"
+      subtitle="Sync daily activity, nutrition & recovery"
+      showThemeToggle
       rightElement={
         <TouchableOpacity
           onPress={() => {
             signIn('demo@vitalpulse.app', 'Arjun Nair');
             navigation.replace('MainTabs');
           }}
-          style={styles.demoChip}
+          style={[styles.demoChip, { backgroundColor: theme.contrastBg }]}
         >
-          <Text style={styles.demoChipText}>Quick Demo</Text>
+          <Text style={[styles.demoChipText, { color: theme.onContrast }]}>
+            Quick Demo
+          </Text>
         </TouchableOpacity>
       }
     >
@@ -71,20 +74,33 @@ export function AuthScreen({ navigation, route }: Props) {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.content}
       >
-        <View style={styles.modeSwitch}>
+        <View
+          style={[
+            styles.modeSwitch,
+            { backgroundColor: theme.surface, borderColor: theme.border },
+          ]}
+        >
           {(['login', 'register'] as const).map((tab) => {
             const active = mode === tab;
             return (
               <TouchableOpacity
                 key={tab}
-                style={[styles.modeTab, active && styles.modeTabActive]}
+                style={[
+                  styles.modeTab,
+                  active && { backgroundColor: theme.accent },
+                ]}
                 onPress={() => {
                   setMode(tab);
                   setError(null);
                 }}
                 activeOpacity={0.85}
               >
-                <Text style={[styles.modeText, active && styles.modeTextActive]}>
+                <Text
+                  style={[
+                    styles.modeText,
+                    { color: active ? theme.onAccent : theme.textSecondary },
+                  ]}
+                >
                   {tab === 'login' ? 'Sign In' : 'Register'}
                 </Text>
               </TouchableOpacity>
@@ -92,84 +108,122 @@ export function AuthScreen({ navigation, route }: Props) {
           })}
         </View>
 
-        <View style={styles.card}>
+        <View
+          style={[
+            styles.card,
+            { backgroundColor: theme.surface, borderColor: theme.border },
+          ]}
+        >
           {mode === 'register' ? (
             <View style={styles.fieldGroup}>
-              <Text style={styles.label}>Full Name</Text>
-              <View style={styles.inputWrap}>
-                <Ionicons name="person-outline" size={18} color={COLORS.textMuted} />
+              <Text style={[styles.label, { color: theme.textSecondary }]}>
+                Full Name
+              </Text>
+              <View
+                style={[
+                  styles.inputWrap,
+                  { backgroundColor: theme.bgElevated, borderColor: theme.border },
+                ]}
+              >
+                <Ionicons name="person-outline" size={18} color={theme.textMuted} />
                 <TextInput
                   value={fullName}
                   onChangeText={setFullName}
                   placeholder="Enter your name"
-                  placeholderTextColor={COLORS.textMuted}
-                  style={styles.input}
+                  placeholderTextColor={theme.textMuted}
+                  style={[styles.input, { color: theme.textPrimary }]}
                 />
               </View>
             </View>
           ) : null}
 
           <View style={styles.fieldGroup}>
-            <Text style={styles.label}>Email Address</Text>
-            <View style={styles.inputWrap}>
-              <Ionicons name="mail-outline" size={18} color={COLORS.textMuted} />
+            <Text style={[styles.label, { color: theme.textSecondary }]}>
+              Email Address
+            </Text>
+            <View
+              style={[
+                styles.inputWrap,
+                { backgroundColor: theme.bgElevated, borderColor: theme.border },
+              ]}
+            >
+              <Ionicons name="mail-outline" size={18} color={theme.textMuted} />
               <TextInput
                 value={email}
                 onChangeText={setEmail}
                 placeholder="you@example.com"
-                placeholderTextColor={COLORS.textMuted}
+                placeholderTextColor={theme.textMuted}
                 keyboardType="email-address"
                 autoCapitalize="none"
-                style={styles.input}
+                style={[styles.input, { color: theme.textPrimary }]}
               />
             </View>
           </View>
 
           <View style={styles.fieldGroup}>
-            <Text style={styles.label}>Password</Text>
-            <View style={styles.inputWrap}>
-              <Ionicons name="lock-closed-outline" size={18} color={COLORS.textMuted} />
+            <Text style={[styles.label, { color: theme.textSecondary }]}>
+              Password
+            </Text>
+            <View
+              style={[
+                styles.inputWrap,
+                { backgroundColor: theme.bgElevated, borderColor: theme.border },
+              ]}
+            >
+              <Ionicons
+                name="lock-closed-outline"
+                size={18}
+                color={theme.textMuted}
+              />
               <TextInput
                 value={password}
                 onChangeText={setPassword}
                 placeholder="••••••••"
-                placeholderTextColor={COLORS.textMuted}
+                placeholderTextColor={theme.textMuted}
                 secureTextEntry={!showPassword}
-                style={styles.input}
+                style={[styles.input, { color: theme.textPrimary }]}
               />
               <TouchableOpacity onPress={() => setShowPassword((prev) => !prev)}>
                 <Ionicons
                   name={showPassword ? 'eye-off-outline' : 'eye-outline'}
                   size={18}
-                  color={COLORS.textSecondary}
+                  color={theme.textSecondary}
                 />
               </TouchableOpacity>
             </View>
           </View>
 
           {error ? (
-            <View style={styles.errorBox}>
-              <Ionicons name="alert-circle" size={16} color={COLORS.coral} />
-              <Text style={styles.errorText}>{error}</Text>
+            <View
+              style={[styles.errorBox, { backgroundColor: theme.dangerSoft }]}
+            >
+              <Ionicons name="alert-circle" size={16} color={theme.danger} />
+              <Text style={[styles.errorText, { color: theme.danger }]}>
+                {error}
+              </Text>
             </View>
           ) : null}
 
           <TouchableOpacity
-            style={styles.submitBtn}
+            style={[styles.submitBtn, { backgroundColor: theme.accent }]}
             onPress={handleSubmit}
             activeOpacity={0.88}
           >
-            <Text style={styles.submitText}>
-              {mode === 'login' ? 'Sign In to Dashboard' : 'Continue to Profile Setup'}
+            <Text style={[styles.submitText, { color: theme.onAccent }]}>
+              {mode === 'login'
+                ? 'Sign In to Dashboard'
+                : 'Continue to Profile Setup'}
             </Text>
-            <Ionicons name="arrow-forward" size={18} color={COLORS.bg} />
+            <Ionicons name="arrow-forward" size={18} color={theme.onAccent} />
           </TouchableOpacity>
         </View>
 
         <View style={styles.dividerRow}>
-          <View style={styles.dividerLine} />
-          <Text style={styles.dividerText}>OR CONTINUE WITH</Text>
-          <View style={styles.dividerLine} />
+          <View style={[styles.dividerLine, { backgroundColor: theme.border }]} />
+          <Text style={[styles.dividerText, { color: theme.textMuted }]}>
+            OR CONTINUE WITH
+          </Text>
+          <View style={[styles.dividerLine, { backgroundColor: theme.border }]} />
         </View>
 
         <View style={styles.socialRow}>
@@ -179,7 +233,10 @@ export function AuthScreen({ navigation, route }: Props) {
           ].map((provider) => (
             <TouchableOpacity
               key={provider.label}
-              style={styles.socialBtn}
+              style={[
+                styles.socialBtn,
+                { backgroundColor: theme.surface, borderColor: theme.border },
+              ]}
               onPress={() => {
                 signIn(email, fullName);
                 navigation.replace(
@@ -188,8 +245,14 @@ export function AuthScreen({ navigation, route }: Props) {
               }}
               activeOpacity={0.8}
             >
-              <Ionicons name={provider.icon} size={18} color={COLORS.textPrimary} />
-              <Text style={styles.socialText}>{provider.label}</Text>
+              <Ionicons
+                name={provider.icon}
+                size={18}
+                color={theme.textPrimary}
+              />
+              <Text style={[styles.socialText, { color: theme.textPrimary }]}>
+                {provider.label}
+              </Text>
             </TouchableOpacity>
           ))}
         </View>
@@ -199,29 +262,21 @@ export function AuthScreen({ navigation, route }: Props) {
 }
 
 const styles = StyleSheet.create({
-  content: {
-    marginTop: SPACING.sm,
-  },
+  content: { marginTop: SPACING.sm },
   demoChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 7,
+    paddingHorizontal: 13,
+    paddingVertical: 8,
     borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.limeGlow,
-    borderWidth: 1,
-    borderColor: COLORS.lime,
   },
   demoChipText: {
     fontSize: 12,
     fontWeight: '700',
-    color: COLORS.lime,
   },
   modeSwitch: {
     flexDirection: 'row',
-    backgroundColor: COLORS.surface,
     borderRadius: RADIUS.pill,
     padding: 4,
     borderWidth: 1,
-    borderColor: COLORS.border,
     marginBottom: SPACING.xl,
   },
   modeTab: {
@@ -230,64 +285,46 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.pill,
     alignItems: 'center',
   },
-  modeTabActive: {
-    backgroundColor: COLORS.lime,
-  },
   modeText: {
     fontSize: 14,
     fontWeight: '700',
-    color: COLORS.textSecondary,
-  },
-  modeTextActive: {
-    color: COLORS.bg,
   },
   card: {
-    backgroundColor: COLORS.surface,
     borderRadius: RADIUS.xl,
     borderWidth: 1,
-    borderColor: COLORS.border,
     padding: SPACING.xl,
     gap: SPACING.lg,
   },
-  fieldGroup: {
-    gap: 8,
-  },
+  fieldGroup: { gap: 8 },
   label: {
     fontSize: 12,
     fontWeight: '600',
-    color: COLORS.textSecondary,
   },
   inputWrap: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.sm,
-    backgroundColor: COLORS.bgElevated,
     borderWidth: 1,
-    borderColor: COLORS.border,
     borderRadius: RADIUS.md,
     paddingHorizontal: SPACING.md,
     height: 50,
   },
   input: {
     flex: 1,
-    color: COLORS.textPrimary,
     fontSize: 15,
   },
   errorBox: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: COLORS.coralGlow,
     padding: SPACING.md,
     borderRadius: RADIUS.sm,
   },
   errorText: {
     fontSize: 13,
-    color: COLORS.coral,
     flex: 1,
   },
   submitBtn: {
-    backgroundColor: COLORS.lime,
     borderRadius: RADIUS.pill,
     paddingVertical: 15,
     flexDirection: 'row',
@@ -299,7 +336,6 @@ const styles = StyleSheet.create({
   submitText: {
     fontSize: 15,
     fontWeight: '800',
-    color: COLORS.bg,
   },
   dividerRow: {
     flexDirection: 'row',
@@ -310,12 +346,10 @@ const styles = StyleSheet.create({
   dividerLine: {
     flex: 1,
     height: 1,
-    backgroundColor: COLORS.border,
   },
   dividerText: {
     fontSize: 11,
     fontWeight: '700',
-    color: COLORS.textMuted,
     letterSpacing: 0.8,
   },
   socialRow: {
@@ -329,14 +363,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
     height: 50,
-    borderRadius: RADIUS.md,
-    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.pill,
     borderWidth: 1,
-    borderColor: COLORS.border,
   },
   socialText: {
     fontSize: 14,
     fontWeight: '700',
-    color: COLORS.textPrimary,
   },
 });

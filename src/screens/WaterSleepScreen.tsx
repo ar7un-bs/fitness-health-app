@@ -3,7 +3,7 @@ import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { RootStackParamList } from '../types/navigation';
-import { COLORS, RADIUS, SPACING } from '../theme/colors';
+import { RADIUS, SPACING } from '../theme/colors';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { RingProgress } from '../components/RingProgress';
 import { SLEEP_STAGES } from '../data/mockData';
@@ -12,26 +12,41 @@ import { useAppContext } from '../context/AppContext';
 type Props = NativeStackScreenProps<RootStackParamList, 'WaterSleep'>;
 
 export function WaterSleepScreen({ navigation }: Props) {
-  const { profile, waterMl, waterLog, addWater } = useAppContext();
+  const { theme, profile, waterMl, waterLog, addWater } = useAppContext();
   const waterProgress = Math.min(1, waterMl / profile.waterGoalMl);
+
+  const stageColorMap = {
+    accent: theme.accent,
+    contrast: theme.barMuted,
+    secondary: theme.textSecondary,
+    muted: theme.surfaceAlt,
+  } as const;
 
   return (
     <ScreenContainer
       title="Water & Sleep"
-      subtitle="Daily hydration balance & restorative sleep"
+      subtitle="Daily hydration & restorative sleep stages"
       onBack={() => navigation.goBack()}
+      showThemeToggle
     >
-      <View style={styles.card}>
+      <View
+        style={[
+          styles.card,
+          { backgroundColor: theme.surface, borderColor: theme.border },
+        ]}
+      >
         <View style={styles.cardHeader}>
           <View>
-            <Text style={styles.cardTitle}>Hydration Tracker</Text>
-            <Text style={styles.cardSub}>
+            <Text style={[styles.cardTitle, { color: theme.textPrimary }]}>
+              Hydration Tracker
+            </Text>
+            <Text style={[styles.cardSub, { color: theme.textSecondary }]}>
               Goal {(profile.waterGoalMl / 1000).toFixed(2)} L / day
             </Text>
           </View>
-          <View style={styles.cyanBadge}>
-            <Ionicons name="water" size={14} color={COLORS.cyan} />
-            <Text style={styles.cyanBadgeText}>
+          <View style={[styles.badge, { backgroundColor: theme.accentSoft }]}>
+            <Ionicons name="water-outline" size={14} color={theme.textPrimary} />
+            <Text style={[styles.badgeText, { color: theme.textPrimary }]}>
               {Math.round(waterProgress * 100)}%
             </Text>
           </View>
@@ -42,58 +57,98 @@ export function WaterSleepScreen({ navigation }: Props) {
             size={118}
             strokeWidth={11}
             progress={waterProgress}
-            color={COLORS.cyan}
+            color={theme.accent}
           >
-            <Text style={styles.waterVal}>{(waterMl / 1000).toFixed(2)}</Text>
-            <Text style={styles.waterUnit}>Liters</Text>
+            <Text style={[styles.waterVal, { color: theme.textPrimary }]}>
+              {(waterMl / 1000).toFixed(2)}
+            </Text>
+            <Text style={[styles.waterUnit, { color: theme.textSecondary }]}>
+              Liters
+            </Text>
           </RingProgress>
 
           <View style={styles.waterActions}>
-            <Text style={styles.waterRemaining}>
+            <Text
+              style={[styles.waterRemaining, { color: theme.textSecondary }]}
+            >
               {Math.max(0, profile.waterGoalMl - waterMl)} ml remaining
             </Text>
             <View style={styles.btnGrid}>
               <TouchableOpacity
-                style={styles.addWaterBtn}
+                style={[styles.addWaterBtn, { backgroundColor: theme.accent }]}
                 onPress={() => addWater(250)}
               >
-                <Text style={styles.addWaterText}>+250 ml</Text>
+                <Text
+                  style={[styles.addWaterText, { color: theme.onAccent }]}
+                >
+                  +250 ml
+                </Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={styles.addWaterBtn}
+                style={[
+                  styles.addWaterBtn,
+                  { backgroundColor: theme.contrastBg },
+                ]}
                 onPress={() => addWater(500)}
               >
-                <Text style={styles.addWaterText}>+500 ml</Text>
+                <Text
+                  style={[styles.addWaterText, { color: theme.onContrast }]}
+                >
+                  +500 ml
+                </Text>
               </TouchableOpacity>
             </View>
             <TouchableOpacity
-              style={styles.undoBtn}
+              style={[styles.undoBtn, { backgroundColor: theme.surfaceAlt }]}
               onPress={() => addWater(-250)}
             >
-              <Text style={styles.undoText}>-250 ml adjustment</Text>
+              <Text style={[styles.undoText, { color: theme.textSecondary }]}>
+                -250 ml adjustment
+              </Text>
             </TouchableOpacity>
           </View>
         </View>
 
         <View style={styles.logStrip}>
           {waterLog.slice(0, 4).map((entry) => (
-            <View key={entry.id} style={styles.logChip}>
-              <Text style={styles.logAmount}>+{entry.amountMl}ml</Text>
-              <Text style={styles.logTime}>{entry.time}</Text>
+            <View
+              key={entry.id}
+              style={[
+                styles.logChip,
+                { backgroundColor: theme.bgElevated, borderColor: theme.border },
+              ]}
+            >
+              <Text style={[styles.logAmount, { color: theme.textPrimary }]}>
+                +{entry.amountMl}ml
+              </Text>
+              <Text style={[styles.logTime, { color: theme.textMuted }]}>
+                {entry.time}
+              </Text>
             </View>
           ))}
         </View>
       </View>
 
-      <View style={styles.card}>
+      <View
+        style={[
+          styles.card,
+          { backgroundColor: theme.surface, borderColor: theme.border },
+        ]}
+      >
         <View style={styles.cardHeader}>
           <View>
-            <Text style={styles.cardTitle}>Sleep Analysis</Text>
-            <Text style={styles.cardSub}>11:18 PM → 07:00 AM • 7h 42m total</Text>
+            <Text style={[styles.cardTitle, { color: theme.textPrimary }]}>
+              Sleep Analysis
+            </Text>
+            <Text style={[styles.cardSub, { color: theme.textSecondary }]}>
+              11:18 PM → 07:00 AM • 7h 42m
+            </Text>
           </View>
-          <View style={styles.violetBadge}>
-            <Ionicons name="moon" size={14} color={COLORS.violet} />
-            <Text style={styles.violetBadgeText}>Score 88</Text>
+          <View style={[styles.badge, { backgroundColor: theme.contrastBg }]}>
+            <Ionicons name="moon" size={13} color={theme.onContrast} />
+            <Text style={[styles.badgeText, { color: theme.onContrast }]}>
+              Score 88
+            </Text>
           </View>
         </View>
 
@@ -103,7 +158,7 @@ export function WaterSleepScreen({ navigation }: Props) {
               key={stage.label}
               style={{
                 flex: stage.pct,
-                backgroundColor: stage.color,
+                backgroundColor: stageColorMap[stage.shade],
                 height: '100%',
               }}
             />
@@ -112,15 +167,34 @@ export function WaterSleepScreen({ navigation }: Props) {
 
         <View style={styles.stagesGrid}>
           {SLEEP_STAGES.map((stage) => (
-            <View key={stage.label} style={styles.stageCard}>
+            <View
+              key={stage.label}
+              style={[
+                styles.stageCard,
+                { backgroundColor: theme.bgElevated, borderColor: theme.border },
+              ]}
+            >
               <View style={styles.stageTop}>
                 <View
-                  style={[styles.stageDot, { backgroundColor: stage.color }]}
+                  style={[
+                    styles.stageDot,
+                    { backgroundColor: stageColorMap[stage.shade] },
+                  ]}
                 />
-                <Text style={styles.stageName}>{stage.label}</Text>
+                <Text
+                  style={[styles.stageName, { color: theme.textSecondary }]}
+                >
+                  {stage.label}
+                </Text>
               </View>
-              <Text style={styles.stageDuration}>{stage.duration}</Text>
-              <Text style={styles.stagePct}>{stage.pct}% of night</Text>
+              <Text
+                style={[styles.stageDuration, { color: theme.textPrimary }]}
+              >
+                {stage.duration}
+              </Text>
+              <Text style={[styles.stagePct, { color: theme.textMuted }]}>
+                {stage.pct}% of night
+              </Text>
             </View>
           ))}
         </View>
@@ -131,10 +205,8 @@ export function WaterSleepScreen({ navigation }: Props) {
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: COLORS.surface,
     borderRadius: RADIUS.xl,
     borderWidth: 1,
-    borderColor: COLORS.border,
     padding: SPACING.lg,
     marginBottom: SPACING.lg,
     gap: SPACING.lg,
@@ -147,26 +219,22 @@ const styles = StyleSheet.create({
   cardTitle: {
     fontSize: 17,
     fontWeight: '800',
-    color: COLORS.textPrimary,
   },
   cardSub: {
     fontSize: 12,
-    color: COLORS.textSecondary,
     marginTop: 2,
   },
-  cyanBadge: {
+  badge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: COLORS.cyanGlow,
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: RADIUS.pill,
   },
-  cyanBadgeText: {
+  badgeText: {
     fontSize: 12,
     fontWeight: '800',
-    color: COLORS.cyan,
   },
   waterRow: {
     flexDirection: 'row',
@@ -176,19 +244,14 @@ const styles = StyleSheet.create({
   waterVal: {
     fontSize: 22,
     fontWeight: '800',
-    color: COLORS.textPrimary,
   },
-  waterUnit: {
-    fontSize: 11,
-    color: COLORS.textSecondary,
-  },
+  waterUnit: { fontSize: 11 },
   waterActions: {
     flex: 1,
     gap: SPACING.sm,
   },
   waterRemaining: {
     fontSize: 12,
-    color: COLORS.textSecondary,
     fontWeight: '600',
   },
   btnGrid: {
@@ -197,7 +260,6 @@ const styles = StyleSheet.create({
   },
   addWaterBtn: {
     flex: 1,
-    backgroundColor: COLORS.cyan,
     borderRadius: RADIUS.pill,
     paddingVertical: 10,
     alignItems: 'center',
@@ -205,10 +267,8 @@ const styles = StyleSheet.create({
   addWaterText: {
     fontSize: 13,
     fontWeight: '800',
-    color: COLORS.bg,
   },
   undoBtn: {
-    backgroundColor: COLORS.surfaceAlt,
     borderRadius: RADIUS.pill,
     paddingVertical: 8,
     alignItems: 'center',
@@ -216,7 +276,6 @@ const styles = StyleSheet.create({
   undoText: {
     fontSize: 11,
     fontWeight: '600',
-    color: COLORS.textSecondary,
   },
   logStrip: {
     flexDirection: 'row',
@@ -224,9 +283,7 @@ const styles = StyleSheet.create({
     gap: SPACING.sm,
   },
   logChip: {
-    backgroundColor: COLORS.bgElevated,
     borderWidth: 1,
-    borderColor: COLORS.border,
     borderRadius: RADIUS.md,
     paddingHorizontal: 10,
     paddingVertical: 6,
@@ -234,26 +291,8 @@ const styles = StyleSheet.create({
   logAmount: {
     fontSize: 12,
     fontWeight: '700',
-    color: COLORS.cyan,
   },
-  logTime: {
-    fontSize: 10,
-    color: COLORS.textMuted,
-  },
-  violetBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: COLORS.violetGlow,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: RADIUS.pill,
-  },
-  violetBadgeText: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: COLORS.violet,
-  },
+  logTime: { fontSize: 10 },
   stackedBar: {
     height: 14,
     borderRadius: 7,
@@ -268,10 +307,8 @@ const styles = StyleSheet.create({
   },
   stageCard: {
     width: '48.5%',
-    backgroundColor: COLORS.bgElevated,
     borderRadius: RADIUS.md,
     borderWidth: 1,
-    borderColor: COLORS.border,
     padding: SPACING.md,
   },
   stageTop: {
@@ -287,17 +324,14 @@ const styles = StyleSheet.create({
   stageName: {
     fontSize: 12,
     fontWeight: '700',
-    color: COLORS.textSecondary,
   },
   stageDuration: {
     fontSize: 17,
     fontWeight: '800',
-    color: COLORS.textPrimary,
     marginTop: 6,
   },
   stagePct: {
     fontSize: 11,
-    color: COLORS.textMuted,
     marginTop: 2,
   },
 });

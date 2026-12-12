@@ -3,12 +3,11 @@ import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { CompositeNavigationProp, useNavigation } from '@react-navigation/native';
 import { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { MainTabParamList, RootStackParamList } from '../types/navigation';
-import { COLORS, RADIUS, SPACING } from '../theme/colors';
+import { RADIUS, SPACING } from '../theme/colors';
 import { ScreenContainer } from '../components/ScreenContainer';
-import { RingProgress } from '../components/RingProgress';
+import { MiniBarChart } from '../components/MiniBarChart';
 import { MetricCard } from '../components/MetricCard';
 import { useAppContext } from '../context/AppContext';
 
@@ -17,9 +16,16 @@ type DashboardNavProp = CompositeNavigationProp<
   NativeStackNavigationProp<RootStackParamList>
 >;
 
+const WEEKLY_ACTIVITY_STEPS = [68, 86, 54, 92, 81, 96, 84] as const;
+const WEEKLY_GOAL_PACE = [52, 74, 48, 84, 76, 88, 79] as const;
+const WEEK_DAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'] as const;
+
 export function DashboardScreen() {
   const navigation = useNavigation<DashboardNavProp>();
   const {
+    theme,
+    themeMode,
+    toggleTheme,
     profile,
     stepsToday,
     activeCaloriesBurned,
@@ -28,8 +34,6 @@ export function DashboardScreen() {
     exercises,
     signOut,
   } = useAppContext();
-
-  const stepProgress = Math.min(1, stepsToday / profile.stepGoal);
 
   const nutritionTotals = useMemo(() => {
     const completedMeals = meals.filter((m) => m.completed);
@@ -42,205 +46,264 @@ export function DashboardScreen() {
   const completedExercises = exercises.filter((e) => e.completed).length;
 
   return (
-    <ScreenContainer>
+    <ScreenContainer hasFloatingDock>
+      {/* Top Bar matching reference screen */}
       <View style={styles.topHeader}>
-        <View>
-          <Text style={styles.greeting}>Good Evening,</Text>
-          <Text style={styles.userName}>{profile.name}</Text>
-        </View>
+        <TouchableOpacity
+          style={styles.profileRow}
+          onPress={() => navigation.navigate('ProfileSetup', { isEditing: true })}
+          activeOpacity={0.82}
+        >
+          <View
+            style={[
+              styles.avatarCircle,
+              { backgroundColor: theme.contrastBg },
+            ]}
+          >
+            <Text style={[styles.avatarInitial, { color: theme.onContrast }]}>
+              {profile.name.slice(0, 1).toUpperCase()}
+            </Text>
+          </View>
+          <View>
+            <Text style={[styles.userName, { color: theme.textPrimary }]}>
+              {profile.name}
+            </Text>
+            <Text style={[styles.userGoal, { color: theme.textSecondary }]}>
+              {profile.goal} • 12d streak
+            </Text>
+          </View>
+        </TouchableOpacity>
+
         <View style={styles.headerActions}>
           <TouchableOpacity
-            style={styles.iconPill}
-            onPress={() => navigation.navigate('ProfileSetup', { isEditing: true })}
-            accessibilityLabel="Edit profile"
+            style={[styles.circleAction, { backgroundColor: theme.contrastBg }]}
+            onPress={toggleTheme}
+            accessibilityLabel="Toggle dark or light mode"
           >
-            <Ionicons name="person-outline" size={18} color={COLORS.textPrimary} />
+            <Ionicons
+              name={themeMode === 'dark' ? 'sunny-outline' : 'moon-outline'}
+              size={18}
+              color={theme.onContrast}
+            />
           </TouchableOpacity>
           <TouchableOpacity
-            style={styles.iconPill}
+            style={[
+              styles.circleAction,
+              {
+                backgroundColor: theme.surface,
+                borderWidth: 1,
+                borderColor: theme.border,
+              },
+            ]}
             onPress={() => {
               signOut();
               navigation.replace('Auth', { initialMode: 'login' });
             }}
-            accessibilityLabel="Account login"
+            accessibilityLabel="Account switch"
           >
-            <Ionicons name="log-out-outline" size={18} color={COLORS.coral} />
+            <Ionicons name="log-out-outline" size={18} color={theme.textPrimary} />
           </TouchableOpacity>
         </View>
       </View>
 
-      <LinearGradient
-        colors={['#172030', '#121824']}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={styles.heroCard}
+      {/* Hero Summary Card (Reference Screen 1 style) */}
+      <View
+        style={[
+          styles.heroCard,
+          { backgroundColor: theme.surface, borderColor: theme.border },
+        ]}
       >
         <View style={styles.heroTopRow}>
-          <View style={styles.streakPill}>
-            <Ionicons name="flame" size={14} color={COLORS.lime} />
-            <Text style={styles.streakText}>12 Day Streak</Text>
-          </View>
-          <Text style={styles.goalTag}>{profile.goal}</Text>
-        </View>
-
-        <View style={styles.heroBody}>
-          <RingProgress
-            size={134}
-            strokeWidth={11}
-            progress={stepProgress}
-            color={COLORS.lime}
-          >
-            <Text style={styles.ringValue}>
-              {Math.round(stepProgress * 100)}%
+          <View>
+            <Text style={[styles.heroEyebrow, { color: theme.textSecondary }]}>
+              Daily Steps & Energy
             </Text>
-            <Text style={styles.ringSub}>Step Goal</Text>
-          </RingProgress>
-
-          <View style={styles.heroStats}>
-            <Text style={styles.stepsCount}>
+            <Text style={[styles.heroBigNum, { color: theme.textPrimary }]}>
               {stepsToday.toLocaleString()}
-              <Text style={styles.stepsGoal}>
-                {' '}
-                / {profile.stepGoal.toLocaleString()}
-              </Text>
             </Text>
-            <Text style={styles.stepsCaption}>Daily Steps Tracked</Text>
-
-            <View style={styles.heroMiniRow}>
-              <View style={styles.heroMiniStat}>
-                <Text style={styles.miniVal}>{activeCaloriesBurned}</Text>
-                <Text style={styles.miniLabel}>kcal burned</Text>
-              </View>
-              <View style={styles.heroDivider} />
-              <View style={styles.heroMiniStat}>
-                <Text style={styles.miniVal}>6.1 km</Text>
-                <Text style={styles.miniLabel}>distance</Text>
-              </View>
-            </View>
+            <Text style={[styles.heroDelta, { color: theme.textSecondary }]}>
+              ↑ 8.4% ({activeCaloriesBurned} kcal) vs last week
+            </Text>
           </View>
-        </View>
-      </LinearGradient>
 
-      <Text style={styles.sectionTitle}>Live Health Overview</Text>
+          <TouchableOpacity
+            onPress={() => navigation.navigate('HealthMetrics')}
+            style={[styles.pulseCircle, { backgroundColor: theme.contrastBg }]}
+          >
+            <Ionicons name="pulse" size={18} color={theme.onContrast} />
+          </TouchableOpacity>
+        </View>
+
+        <View style={styles.chartWrap}>
+          <MiniBarChart
+            values={WEEKLY_ACTIVITY_STEPS}
+            secondaryValues={WEEKLY_GOAL_PACE}
+            labels={WEEK_DAYS}
+            height={104}
+            highlightIndex={6}
+          />
+        </View>
+
+        <View style={styles.dualBtnRow}>
+          <TouchableOpacity
+            style={[styles.ctaPrimary, { backgroundColor: theme.accent }]}
+            onPress={() => navigation.navigate('WorkoutPlan')}
+            activeOpacity={0.86}
+          >
+            <Ionicons name="barbell-outline" size={16} color={theme.onAccent} />
+            <Text style={[styles.ctaPrimaryText, { color: theme.onAccent }]}>
+              Workout
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.ctaSecondary, { backgroundColor: theme.contrastBg }]}
+            onPress={() => navigation.navigate('FoodScanner')}
+            activeOpacity={0.86}
+          >
+            <Ionicons name="scan-outline" size={16} color={theme.onContrast} />
+            <Text style={[styles.ctaSecondaryText, { color: theme.onContrast }]}>
+              Scan Food
+            </Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      {/* 2x2 Metrics Grid (3 neutral + 1 featured chartreuse card) */}
+      <View style={styles.sectionHeader}>
+        <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
+          Monitors
+        </Text>
+        <TouchableOpacity onPress={() => navigation.navigate('HealthMetrics')}>
+          <Text style={[styles.viewAll, { color: theme.textSecondary }]}>
+            View all
+          </Text>
+        </TouchableOpacity>
+      </View>
+
       <View style={styles.gridRow}>
         <MetricCard
           title="Heart Rate"
+          subtitle="Resting 61 bpm"
           value="72"
           unit="bpm"
-          subtitle="Resting 61 bpm • HRV 62ms"
-          icon="heart"
-          accentColor={COLORS.coral}
-          glowColor={COLORS.coralGlow}
-          badgeText="Normal"
+          delta="HRV 62 ms"
+          icon="heart-outline"
+          sparkPoints={[64, 68, 72, 78, 70, 72]}
           onPress={() => navigation.navigate('HealthMetrics')}
         />
         <MetricCard
           title="Nutrition"
+          subtitle={`${nutritionTotals.protein}g protein`}
           value={`${nutritionTotals.calories}`}
-          unit={`/ ${profile.calorieGoal}`}
-          subtitle={`${nutritionTotals.protein}g / ${profile.proteinGoalG}g protein`}
-          icon="nutrition"
-          accentColor={COLORS.emerald}
-          glowColor={COLORS.emeraldGlow}
-          badgeText="Diet"
+          unit="kcal"
+          delta={`Goal ${profile.calorieGoal}`}
+          icon="nutrition-outline"
+          sparkPoints={[420, 640, 880, 1080, 1300]}
           onPress={() => navigation.navigate('DietPlan')}
         />
       </View>
 
       <View style={styles.gridRow}>
         <MetricCard
-          title="Hydration & Sleep"
+          title="Hydration"
+          subtitle="Sleep 7h 42m"
           value={`${(waterMl / 1000).toFixed(2)}`}
           unit="L"
-          subtitle="Sleep: 7h 42m • Score 88"
-          icon="water"
-          accentColor={COLORS.cyan}
-          glowColor={COLORS.cyanGlow}
-          badgeText={`${Math.round((waterMl / profile.waterGoalMl) * 100)}%`}
+          delta={`${Math.round((waterMl / profile.waterGoalMl) * 100)}% daily`}
+          icon="water-outline"
+          sparkPoints={[500, 1000, 1500, 1750, 2000]}
           onPress={() => navigation.navigate('WaterSleep')}
         />
         <MetricCard
-          title="Workout Plan"
-          value={`${completedExercises}/${exercises.length}`}
-          unit="done"
-          subtitle="Upper + Conditioning"
-          icon="barbell"
-          accentColor={COLORS.amber}
-          glowColor={COLORS.amberGlow}
-          badgeText="Active"
-          onPress={() => navigation.navigate('WorkoutPlan')}
-        />
-      </View>
-
-      <Text style={styles.sectionTitle}>AI Monitors & Quick Tools</Text>
-      <View style={styles.toolsGrid}>
-        <QuickToolTile
-          title="Food Scanner"
-          subtitle="Scan meals & macros"
-          icon="scan-outline"
-          color={COLORS.lime}
-          glow={COLORS.limeGlow}
-          onPress={() => navigation.navigate('FoodScanner')}
-        />
-        <QuickToolTile
-          title="Posture Checker"
-          subtitle="Spine & neck alignment"
+          title="Posture"
+          subtitle="Standing Check"
+          value="87"
+          unit="/100"
+          delta={`${completedExercises}/${exercises.length} drills`}
           icon="body-outline"
-          color={COLORS.violet}
-          glow={COLORS.violetGlow}
+          featured
+          sparkPoints={[74, 79, 82, 85, 87]}
           onPress={() => navigation.navigate('PostureChecker')}
         />
-        <QuickToolTile
-          title="Health Metrics"
-          subtitle="SpO2, BP, HRV & BMI"
-          icon="pulse-outline"
-          color={COLORS.coral}
-          glow={COLORS.coralGlow}
-          onPress={() => navigation.navigate('HealthMetrics')}
-        />
-        <QuickToolTile
-          title="Water & Sleep"
-          subtitle="Hydration & sleep stages"
-          icon="moon-outline"
-          color={COLORS.cyan}
-          glow={COLORS.cyanGlow}
-          onPress={() => navigation.navigate('WaterSleep')}
-        />
+      </View>
+
+      {/* Restrained Quick Access Rows */}
+      <View style={styles.sectionHeader}>
+        <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
+          Smart Tools
+        </Text>
+      </View>
+
+      <View
+        style={[
+          styles.toolsContainer,
+          { backgroundColor: theme.surface, borderColor: theme.border },
+        ]}
+      >
+        {[
+          {
+            title: 'AI Food Scanner',
+            sub: 'Barcode & meal macro detection',
+            icon: 'scan-outline' as const,
+            route: 'FoodScanner' as const,
+          },
+          {
+            title: 'Posture Checker',
+            sub: 'Neck, shoulder & spine telemetry',
+            icon: 'body-outline' as const,
+            route: 'PostureChecker' as const,
+          },
+          {
+            title: 'Health Metrics',
+            sub: 'SpO2, blood pressure, HRV & BMI',
+            icon: 'pulse-outline' as const,
+            route: 'HealthMetrics' as const,
+          },
+          {
+            title: 'Water & Sleep',
+            sub: 'Hydration log & sleep stages',
+            icon: 'moon-outline' as const,
+            route: 'WaterSleep' as const,
+          },
+        ].map((item, idx, arr) => (
+          <TouchableOpacity
+            key={item.route}
+            style={[
+              styles.toolRow,
+              idx < arr.length - 1 && {
+                borderBottomWidth: 1,
+                borderBottomColor: theme.border,
+              },
+            ]}
+            onPress={() => navigation.navigate(item.route)}
+            activeOpacity={0.78}
+          >
+            <View
+              style={[
+                styles.toolIconCircle,
+                { backgroundColor: theme.surfaceAlt },
+              ]}
+            >
+              <Ionicons name={item.icon} size={18} color={theme.textPrimary} />
+            </View>
+            <View style={styles.toolText}>
+              <Text style={[styles.toolTitle, { color: theme.textPrimary }]}>
+                {item.title}
+              </Text>
+              <Text style={[styles.toolSub, { color: theme.textSecondary }]}>
+                {item.sub}
+              </Text>
+            </View>
+            <Ionicons
+              name="chevron-forward"
+              size={16}
+              color={theme.textMuted}
+            />
+          </TouchableOpacity>
+        ))}
       </View>
     </ScreenContainer>
-  );
-}
-
-function QuickToolTile({
-  title,
-  subtitle,
-  icon,
-  color,
-  glow,
-  onPress,
-}: {
-  title: string;
-  subtitle: string;
-  icon: keyof typeof Ionicons.glyphMap;
-  color: string;
-  glow: string;
-  onPress: () => void;
-}) {
-  return (
-    <TouchableOpacity
-      style={styles.toolTile}
-      onPress={onPress}
-      activeOpacity={0.82}
-    >
-      <View style={[styles.toolIcon, { backgroundColor: glow }]}>
-        <Ionicons name={icon} size={20} color={color} />
-      </View>
-      <View style={styles.toolText}>
-        <Text style={styles.toolTitle}>{title}</Text>
-        <Text style={styles.toolSubtitle}>{subtitle}</Text>
-      </View>
-      <Ionicons name="chevron-forward" size={16} color={COLORS.textMuted} />
-    </TouchableOpacity>
   );
 }
 
@@ -251,165 +314,154 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: SPACING.lg,
   },
-  greeting: {
-    fontSize: 13,
-    color: COLORS.textSecondary,
+  profileRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.md,
+  },
+  avatarCircle: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarInitial: {
+    fontSize: 16,
+    fontWeight: '800',
   },
   userName: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: COLORS.textPrimary,
-    letterSpacing: -0.4,
+    fontSize: 17,
+    fontWeight: '700',
+    letterSpacing: -0.3,
+  },
+  userGoal: {
+    fontSize: 12,
+    marginTop: 1,
   },
   headerActions: {
     flexDirection: 'row',
     gap: SPACING.sm,
   },
-  iconPill: {
+  circleAction: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
   heroCard: {
     borderRadius: RADIUS.xl,
     borderWidth: 1,
-    borderColor: COLORS.borderLight,
-    padding: SPACING.xl,
+    padding: SPACING.lg + 2,
     marginBottom: SPACING.xl,
   },
   heroTopRow: {
     flexDirection: 'row',
-    alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: SPACING.lg,
+    alignItems: 'flex-start',
   },
-  streakPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: COLORS.limeGlow,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: RADIUS.pill,
-  },
-  streakText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: COLORS.lime,
-  },
-  goalTag: {
+  heroEyebrow: {
     fontSize: 12,
     fontWeight: '600',
-    color: COLORS.textSecondary,
   },
-  heroBody: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.xl,
-  },
-  ringValue: {
-    fontSize: 24,
+  heroBigNum: {
+    fontSize: 32,
     fontWeight: '800',
-    color: COLORS.textPrimary,
-  },
-  ringSub: {
-    fontSize: 11,
-    color: COLORS.textSecondary,
-  },
-  heroStats: {
-    flex: 1,
-  },
-  stepsCount: {
-    fontSize: 24,
-    fontWeight: '800',
-    color: COLORS.textPrimary,
-  },
-  stepsGoal: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: COLORS.textMuted,
-  },
-  stepsCaption: {
-    fontSize: 12,
-    color: COLORS.textSecondary,
+    letterSpacing: -1,
     marginTop: 2,
-    marginBottom: SPACING.md,
   },
-  heroMiniRow: {
+  heroDelta: {
+    fontSize: 11,
+    fontWeight: '600',
+    marginTop: 2,
+  },
+  pulseCircle: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  chartWrap: {
+    marginVertical: SPACING.md,
+  },
+  dualBtnRow: {
+    flexDirection: 'row',
+    gap: SPACING.md,
+    marginTop: SPACING.xs,
+  },
+  ctaPrimary: {
+    flex: 1,
+    borderRadius: RADIUS.pill,
+    paddingVertical: 13,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: COLORS.bgElevated,
-    borderRadius: RADIUS.md,
-    padding: SPACING.sm,
-    borderWidth: 1,
-    borderColor: COLORS.border,
+    justifyContent: 'center',
+    gap: 7,
   },
-  heroMiniStat: {
-    flex: 1,
-    alignItems: 'center',
-  },
-  heroDivider: {
-    width: 1,
-    height: 24,
-    backgroundColor: COLORS.border,
-  },
-  miniVal: {
+  ctaPrimaryText: {
     fontSize: 14,
     fontWeight: '800',
-    color: COLORS.lime,
   },
-  miniLabel: {
-    fontSize: 10,
-    color: COLORS.textMuted,
+  ctaSecondary: {
+    flex: 1,
+    borderRadius: RADIUS.pill,
+    paddingVertical: 13,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+  },
+  ctaSecondaryText: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: SPACING.md,
   },
   sectionTitle: {
     fontSize: 16,
     fontWeight: '700',
-    color: COLORS.textPrimary,
-    marginBottom: SPACING.md,
+    letterSpacing: -0.2,
+  },
+  viewAll: {
+    fontSize: 12,
+    fontWeight: '600',
   },
   gridRow: {
     flexDirection: 'row',
     gap: SPACING.md,
     marginBottom: SPACING.md,
   },
-  toolsGrid: {
-    gap: SPACING.sm,
-    marginTop: 2,
+  toolsContainer: {
+    borderRadius: RADIUS.xl,
+    borderWidth: 1,
+    overflow: 'hidden',
   },
-  toolTile: {
+  toolRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    padding: SPACING.md + 2,
     gap: SPACING.md,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: RADIUS.lg,
-    padding: SPACING.md,
   },
-  toolIcon: {
-    width: 42,
-    height: 42,
-    borderRadius: RADIUS.md,
+  toolIconCircle: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  toolText: {
-    flex: 1,
-  },
+  toolText: { flex: 1 },
   toolTitle: {
     fontSize: 14,
     fontWeight: '700',
-    color: COLORS.textPrimary,
   },
-  toolSubtitle: {
+  toolSub: {
     fontSize: 12,
-    color: COLORS.textSecondary,
-    marginTop: 2,
+    marginTop: 1,
   },
 });

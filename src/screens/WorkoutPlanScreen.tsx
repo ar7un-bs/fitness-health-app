@@ -1,9 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { WorkoutCategory } from '../types/health';
-import { COLORS, RADIUS, SPACING } from '../theme/colors';
+import { RADIUS, SPACING } from '../theme/colors';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { useAppContext } from '../context/AppContext';
 
@@ -17,7 +16,7 @@ const CATEGORIES: ('All' | WorkoutCategory)[] = [
 ];
 
 export function WorkoutPlanScreen() {
-  const { exercises, toggleExerciseCompleted } = useAppContext();
+  const { theme, exercises, toggleExerciseCompleted } = useAppContext();
   const [selectedDay, setSelectedDay] = useState<(typeof DAYS)[number]>('Thu');
   const [category, setCategory] = useState<'All' | WorkoutCategory>('All');
   const [timerActive, setTimerActive] = useState(false);
@@ -53,7 +52,9 @@ export function WorkoutPlanScreen() {
   return (
     <ScreenContainer
       title="Workout Plan"
-      subtitle="Adaptive split & live session timer"
+      subtitle="Training split & live session timer"
+      hasFloatingDock
+      showThemeToggle
     >
       <View style={styles.daysRow}>
         {DAYS.map((day) => {
@@ -61,10 +62,21 @@ export function WorkoutPlanScreen() {
           return (
             <TouchableOpacity
               key={day}
-              style={[styles.dayPill, active && styles.dayPillActive]}
+              style={[
+                styles.dayPill,
+                {
+                  backgroundColor: active ? theme.accent : theme.surface,
+                  borderColor: active ? theme.accent : theme.border,
+                },
+              ]}
               onPress={() => setSelectedDay(day)}
             >
-              <Text style={[styles.dayText, active && styles.dayTextActive]}>
+              <Text
+                style={[
+                  styles.dayText,
+                  { color: active ? theme.onAccent : theme.textSecondary },
+                ]}
+              >
                 {day}
               </Text>
             </TouchableOpacity>
@@ -72,55 +84,74 @@ export function WorkoutPlanScreen() {
         })}
       </View>
 
-      <LinearGradient
-        colors={['#1E2738', '#141B27']}
-        style={styles.sessionBanner}
+      <View
+        style={[
+          styles.sessionBanner,
+          { backgroundColor: theme.surface, borderColor: theme.border },
+        ]}
       >
         <View style={styles.sessionTop}>
           <View>
-            <Text style={styles.sessionEyebrow}>{selectedDay} • FOCUS SESSION</Text>
-            <Text style={styles.sessionTitle}>Upper Body & Conditioning</Text>
+            <Text style={[styles.sessionEyebrow, { color: theme.textSecondary }]}>
+              {selectedDay.toUpperCase()} • FOCUS SESSION
+            </Text>
+            <Text style={[styles.sessionTitle, { color: theme.textPrimary }]}>
+              Upper Body & Conditioning
+            </Text>
           </View>
-          <View style={styles.pctBadge}>
-            <Text style={styles.pctText}>{pct}%</Text>
+          <View
+            style={[styles.pctBadge, { backgroundColor: theme.accentSoft }]}
+          >
+            <Text style={[styles.pctText, { color: theme.textPrimary }]}>
+              {pct}%
+            </Text>
           </View>
         </View>
 
-        <View style={styles.progressTrack}>
-          <View style={[styles.progressFill, { width: `${pct}%` }]} />
+        <View
+          style={[styles.progressTrack, { backgroundColor: theme.surfaceAlt }]}
+        >
+          <View
+            style={[
+              styles.progressFill,
+              { width: `${pct}%`, backgroundColor: theme.accent },
+            ]}
+          />
         </View>
 
         <View style={styles.timerRow}>
           <View style={styles.timerDisplay}>
-            <Ionicons name="timer-outline" size={18} color={COLORS.lime} />
-            <Text style={styles.timerValue}>{formattedTime}</Text>
+            <Ionicons name="timer-outline" size={18} color={theme.textPrimary} />
+            <Text style={[styles.timerValue, { color: theme.textPrimary }]}>
+              {formattedTime}
+            </Text>
           </View>
           <View style={styles.timerBtns}>
             <TouchableOpacity
-              style={styles.playBtn}
+              style={[styles.playBtn, { backgroundColor: theme.accent }]}
               onPress={() => setTimerActive((prev) => !prev)}
             >
               <Ionicons
                 name={timerActive ? 'pause' : 'play'}
-                size={16}
-                color={COLORS.bg}
+                size={15}
+                color={theme.onAccent}
               />
-              <Text style={styles.playText}>
+              <Text style={[styles.playText, { color: theme.onAccent }]}>
                 {timerActive ? 'Pause' : 'Start Timer'}
               </Text>
             </TouchableOpacity>
             <TouchableOpacity
-              style={styles.resetBtn}
+              style={[styles.resetBtn, { backgroundColor: theme.contrastBg }]}
               onPress={() => {
                 setTimerActive(false);
                 setSeconds(0);
               }}
             >
-              <Ionicons name="refresh" size={16} color={COLORS.textSecondary} />
+              <Ionicons name="refresh" size={16} color={theme.onContrast} />
             </TouchableOpacity>
           </View>
         </View>
-      </LinearGradient>
+      </View>
 
       <View style={styles.filterRow}>
         {CATEGORIES.map((cat) => {
@@ -128,11 +159,20 @@ export function WorkoutPlanScreen() {
           return (
             <TouchableOpacity
               key={cat}
-              style={[styles.filterChip, active && styles.filterChipActive]}
+              style={[
+                styles.filterChip,
+                {
+                  backgroundColor: active ? theme.contrastBg : theme.surface,
+                  borderColor: active ? theme.contrastBg : theme.border,
+                },
+              ]}
               onPress={() => setCategory(cat)}
             >
               <Text
-                style={[styles.filterText, active && styles.filterTextActive]}
+                style={[
+                  styles.filterText,
+                  { color: active ? theme.onContrast : theme.textSecondary },
+                ]}
               >
                 {cat}
               </Text>
@@ -145,32 +185,45 @@ export function WorkoutPlanScreen() {
         {filtered.map((item) => (
           <TouchableOpacity
             key={item.id}
-            style={[styles.exCard, item.completed && styles.exCardDone]}
+            style={[
+              styles.exCard,
+              {
+                backgroundColor: theme.surface,
+                borderColor: item.completed ? theme.accent : theme.border,
+              },
+            ]}
             onPress={() => toggleExerciseCompleted(item.id)}
             activeOpacity={0.82}
           >
             <View
               style={[
                 styles.checkCircle,
+                { borderColor: theme.borderLight },
                 item.completed && {
-                  backgroundColor: COLORS.lime,
-                  borderColor: COLORS.lime,
+                  backgroundColor: theme.accent,
+                  borderColor: theme.accent,
                 },
               ]}
             >
               {item.completed ? (
-                <Ionicons name="checkmark" size={14} color={COLORS.bg} />
+                <Ionicons name="checkmark" size={14} color={theme.onAccent} />
               ) : null}
             </View>
             <View style={styles.exBody}>
               <View style={styles.exTop}>
-                <Text style={styles.exCategory}>{item.category}</Text>
-                <Text style={styles.exMeta}>
+                <Text
+                  style={[styles.exCategory, { color: theme.textSecondary }]}
+                >
+                  {item.category}
+                </Text>
+                <Text style={[styles.exMeta, { color: theme.textMuted }]}>
                   {item.durationMin}m • {item.calories} kcal
                 </Text>
               </View>
-              <Text style={styles.exName}>{item.name}</Text>
-              <Text style={styles.exTarget}>
+              <Text style={[styles.exName, { color: theme.textPrimary }]}>
+                {item.name}
+              </Text>
+              <Text style={[styles.exTarget, { color: theme.textSecondary }]}>
                 {item.targetMuscle} • {item.setsReps}
               </Text>
             </View>
@@ -191,28 +244,17 @@ const styles = StyleSheet.create({
     width: 42,
     height: 42,
     borderRadius: 21,
-    backgroundColor: COLORS.surface,
     borderWidth: 1,
-    borderColor: COLORS.border,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  dayPillActive: {
-    backgroundColor: COLORS.lime,
-    borderColor: COLORS.lime,
   },
   dayText: {
     fontSize: 12,
     fontWeight: '700',
-    color: COLORS.textSecondary,
-  },
-  dayTextActive: {
-    color: COLORS.bg,
   },
   sessionBanner: {
     borderRadius: RADIUS.xl,
     borderWidth: 1,
-    borderColor: COLORS.borderLight,
     padding: SPACING.lg,
     marginBottom: SPACING.lg,
     gap: SPACING.md,
@@ -225,35 +267,29 @@ const styles = StyleSheet.create({
   sessionEyebrow: {
     fontSize: 11,
     fontWeight: '700',
-    color: COLORS.amber,
     letterSpacing: 0.7,
   },
   sessionTitle: {
     fontSize: 18,
     fontWeight: '800',
-    color: COLORS.textPrimary,
     marginTop: 2,
   },
   pctBadge: {
-    backgroundColor: COLORS.limeGlow,
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: RADIUS.pill,
   },
   pctText: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '800',
-    color: COLORS.lime,
   },
   progressTrack: {
     height: 7,
     borderRadius: 4,
-    backgroundColor: COLORS.surfaceAlt,
     overflow: 'hidden',
   },
   progressFill: {
     height: '100%',
-    backgroundColor: COLORS.lime,
     borderRadius: 4,
   },
   timerRow: {
@@ -269,7 +305,6 @@ const styles = StyleSheet.create({
   timerValue: {
     fontSize: 18,
     fontWeight: '800',
-    color: COLORS.textPrimary,
     fontVariant: ['tabular-nums'],
   },
   timerBtns: {
@@ -280,21 +315,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: COLORS.lime,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
+    paddingHorizontal: 15,
+    paddingVertical: 9,
     borderRadius: RADIUS.pill,
   },
   playText: {
     fontSize: 12,
     fontWeight: '800',
-    color: COLORS.bg,
   },
   resetBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: COLORS.surfaceAlt,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -308,51 +340,30 @@ const styles = StyleSheet.create({
     paddingHorizontal: 13,
     paddingVertical: 7,
     borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.surface,
     borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  filterChipActive: {
-    backgroundColor: COLORS.amber,
-    borderColor: COLORS.amber,
   },
   filterText: {
     fontSize: 12,
-    fontWeight: '600',
-    color: COLORS.textSecondary,
+    fontWeight: '700',
   },
-  filterTextActive: {
-    color: COLORS.bg,
-    fontWeight: '800',
-  },
-  list: {
-    gap: SPACING.sm,
-  },
+  list: { gap: SPACING.sm },
   exCard: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.md,
-    backgroundColor: COLORS.surface,
     borderWidth: 1,
-    borderColor: COLORS.border,
     borderRadius: RADIUS.lg,
     padding: SPACING.md,
-  },
-  exCardDone: {
-    borderColor: 'rgba(184, 255, 60, 0.35)',
   },
   checkCircle: {
     width: 24,
     height: 24,
     borderRadius: 12,
     borderWidth: 1.5,
-    borderColor: COLORS.borderLight,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  exBody: {
-    flex: 1,
-  },
+  exBody: { flex: 1 },
   exTop: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -360,21 +371,15 @@ const styles = StyleSheet.create({
   exCategory: {
     fontSize: 11,
     fontWeight: '700',
-    color: COLORS.amber,
   },
-  exMeta: {
-    fontSize: 11,
-    color: COLORS.textMuted,
-  },
+  exMeta: { fontSize: 11 },
   exName: {
     fontSize: 15,
     fontWeight: '700',
-    color: COLORS.textPrimary,
     marginTop: 2,
   },
   exTarget: {
     fontSize: 12,
-    color: COLORS.textSecondary,
     marginTop: 2,
   },
 });

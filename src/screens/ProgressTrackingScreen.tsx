@@ -1,33 +1,49 @@
 import React, { useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, RADIUS, SPACING } from '../theme/colors';
+import { RADIUS, SPACING } from '../theme/colors';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { MiniBarChart } from '../components/MiniBarChart';
 import { MILESTONE_BADGES, PROGRESS_DATA } from '../data/mockData';
+import { useAppContext } from '../context/AppContext';
 
 type PeriodKey = keyof typeof PROGRESS_DATA;
 
 export function ProgressTrackingScreen() {
+  const { theme } = useAppContext();
   const [period, setPeriod] = useState<PeriodKey>('Weekly');
   const data = PROGRESS_DATA[period];
 
   return (
     <ScreenContainer
       title="Progress Tracking"
-      subtitle="Consistency streaks, goals & milestone badges"
+      subtitle="Consistency streaks & goal milestones"
+      hasFloatingDock
+      showThemeToggle
     >
-      <View style={styles.periodSwitch}>
+      <View
+        style={[
+          styles.periodSwitch,
+          { backgroundColor: theme.surface, borderColor: theme.border },
+        ]}
+      >
         {(['Daily', 'Weekly', 'Monthly'] as const).map((tab) => {
           const active = period === tab;
           return (
             <TouchableOpacity
               key={tab}
-              style={[styles.periodTab, active && styles.periodTabActive]}
+              style={[
+                styles.periodTab,
+                active && { backgroundColor: theme.accent },
+              ]}
               onPress={() => setPeriod(tab)}
             >
               <Text
-                style={[styles.periodText, active && styles.periodTextActive]}
+                style={[
+                  styles.periodText,
+                  { color: active ? theme.onAccent : theme.textSecondary },
+                ]}
               >
                 {tab}
               </Text>
@@ -37,85 +53,137 @@ export function ProgressTrackingScreen() {
       </View>
 
       <View style={styles.kpiRow}>
-        <View style={styles.kpiCard}>
-          <Text style={styles.kpiLabel}>Goal Completion</Text>
-          <Text style={[styles.kpiVal, { color: COLORS.lime }]}>
+        <View
+          style={[
+            styles.kpiCard,
+            { backgroundColor: theme.surface, borderColor: theme.border },
+          ]}
+        >
+          <Text style={[styles.kpiLabel, { color: theme.textSecondary }]}>
+            Completion
+          </Text>
+          <Text style={[styles.kpiVal, { color: theme.textPrimary }]}>
             {data.goalCompletion}%
           </Text>
-          <Text style={styles.kpiSub}>Target adherence</Text>
+          <Text style={[styles.kpiSub, { color: theme.textMuted }]}>
+            Target rate
+          </Text>
         </View>
-        <View style={styles.kpiCard}>
-          <Text style={styles.kpiLabel}>Weight Delta</Text>
-          <Text style={[styles.kpiVal, { color: COLORS.emerald }]}>
+        <View
+          style={[
+            styles.kpiCard,
+            { backgroundColor: theme.surface, borderColor: theme.border },
+          ]}
+        >
+          <Text style={[styles.kpiLabel, { color: theme.textSecondary }]}>
+            Weight
+          </Text>
+          <Text style={[styles.kpiVal, { color: theme.textPrimary }]}>
             {data.weightTrend}
           </Text>
-          <Text style={styles.kpiSub}>Steady lean trend</Text>
+          <Text style={[styles.kpiSub, { color: theme.textMuted }]}>
+            Lean trend
+          </Text>
         </View>
-        <View style={styles.kpiCard}>
-          <Text style={styles.kpiLabel}>Active Streak</Text>
-          <Text style={[styles.kpiVal, { color: COLORS.amber }]}>
+        <LinearGradient
+          colors={[theme.accent, theme.accentDeep]}
+          style={styles.kpiCard}
+        >
+          <Text style={[styles.kpiLabel, { color: 'rgba(18,21,16,0.72)' }]}>
+            Streak
+          </Text>
+          <Text style={[styles.kpiVal, { color: theme.onAccent }]}>
             {data.streakDays}d
           </Text>
-          <Text style={styles.kpiSub}>Unbroken streak</Text>
-        </View>
+          <Text style={[styles.kpiSub, { color: 'rgba(18,21,16,0.72)' }]}>
+            Active run
+          </Text>
+        </LinearGradient>
       </View>
 
-      <View style={styles.chartCard}>
+      <View
+        style={[
+          styles.chartCard,
+          { backgroundColor: theme.surface, borderColor: theme.border },
+        ]}
+      >
         <View style={styles.chartHeader}>
-          <Text style={styles.chartTitle}>Step Volume ({period})</Text>
-          <Text style={styles.chartHint}>Peak highlighted</Text>
+          <Text style={[styles.chartTitle, { color: theme.textPrimary }]}>
+            Step & Burn Volume ({period})
+          </Text>
+          <Text style={[styles.chartHint, { color: theme.textMuted }]}>
+            Steps vs Pace
+          </Text>
         </View>
         <MiniBarChart
           values={data.steps}
           labels={data.labels}
-          accentColor={COLORS.lime}
           highlightIndex={(data.steps as readonly number[]).indexOf(
             Math.max(...data.steps)
           )}
         />
       </View>
 
-      <View style={styles.chartCard}>
-        <View style={styles.chartHeader}>
-          <Text style={styles.chartTitle}>Calorie Burn ({period})</Text>
-          <Text style={styles.chartHint}>Active + BMR</Text>
-        </View>
-        <MiniBarChart
-          values={data.calories}
-          labels={data.labels}
-          accentColor={COLORS.cyan}
-          highlightIndex={(data.calories as readonly number[]).indexOf(
-            Math.max(...data.calories)
-          )}
-        />
-      </View>
-
-      <Text style={styles.sectionTitle}>Milestone Achievements</Text>
+      <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
+        Milestone Achievements
+      </Text>
       <View style={styles.badgesGrid}>
-        {MILESTONE_BADGES.map((badge) => (
-          <View
-            key={badge.id}
-            style={[
-              styles.badgeCard,
-              !badge.unlocked && styles.badgeCardLocked,
-            ]}
-          >
+        {MILESTONE_BADGES.map((badge) => {
+          const isFeat = badge.featured;
+          return isFeat ? (
+            <LinearGradient
+              key={badge.id}
+              colors={[theme.accent, theme.accentDeep]}
+              style={styles.badgeCard}
+            >
+              <View
+                style={[styles.badgeIcon, { backgroundColor: theme.onAccent }]}
+              >
+                <Ionicons name="trophy" size={16} color={theme.accent} />
+              </View>
+              <Text style={[styles.badgeTitle, { color: theme.onAccent }]}>
+                {badge.title}
+              </Text>
+              <Text
+                style={[styles.badgeSub, { color: 'rgba(18,21,16,0.74)' }]}
+              >
+                {badge.subtitle}
+              </Text>
+            </LinearGradient>
+          ) : (
             <View
+              key={badge.id}
               style={[
-                styles.badgeIcon,
-                { backgroundColor: `${badge.accent}22` },
+                styles.badgeCard,
+                {
+                  backgroundColor: theme.surface,
+                  borderWidth: 1,
+                  borderColor: theme.border,
+                },
+                !badge.unlocked && { opacity: 0.55 },
               ]}
             >
-              <Ionicons
-                name={badge.unlocked ? 'trophy' : 'lock-closed'}
-                size={18}
-                color={badge.unlocked ? badge.accent : COLORS.textMuted}
-              />
+              <View
+                style={[
+                  styles.badgeIcon,
+                  { backgroundColor: theme.surfaceAlt },
+                ]}
+              >
+                <Ionicons
+                  name={badge.unlocked ? 'trophy-outline' : 'lock-closed-outline'}
+                  size={16}
+                  color={theme.textPrimary}
+                />
+              </View>
+              <Text style={[styles.badgeTitle, { color: theme.textPrimary }]}>
+                {badge.title}
+              </Text>
+              <Text style={[styles.badgeSub, { color: theme.textSecondary }]}>
+                {badge.subtitle}
+              </Text>
             </View>
-            <Text style={styles.badgeTitle}>{badge.title}</Text>
-            <Text style={styles.badgeSub}>{badge.subtitle}</Text>
-          </View>
-        ))}
+          );
+        })}
       </View>
     </ScreenContainer>
   );
@@ -124,10 +192,8 @@ export function ProgressTrackingScreen() {
 const styles = StyleSheet.create({
   periodSwitch: {
     flexDirection: 'row',
-    backgroundColor: COLORS.surface,
     borderRadius: RADIUS.pill,
     borderWidth: 1,
-    borderColor: COLORS.border,
     padding: 4,
     marginBottom: SPACING.lg,
   },
@@ -137,16 +203,9 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.pill,
     alignItems: 'center',
   },
-  periodTabActive: {
-    backgroundColor: COLORS.lime,
-  },
   periodText: {
     fontSize: 13,
     fontWeight: '700',
-    color: COLORS.textSecondary,
-  },
-  periodTextActive: {
-    color: COLORS.bg,
   },
   kpiRow: {
     flexDirection: 'row',
@@ -155,15 +214,13 @@ const styles = StyleSheet.create({
   },
   kpiCard: {
     flex: 1,
-    backgroundColor: COLORS.surface,
     borderRadius: RADIUS.lg,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: 'transparent',
     padding: SPACING.md,
   },
   kpiLabel: {
     fontSize: 11,
-    color: COLORS.textSecondary,
     fontWeight: '600',
   },
   kpiVal: {
@@ -173,14 +230,11 @@ const styles = StyleSheet.create({
   },
   kpiSub: {
     fontSize: 10,
-    color: COLORS.textMuted,
     marginTop: 2,
   },
   chartCard: {
-    backgroundColor: COLORS.surface,
     borderRadius: RADIUS.xl,
     borderWidth: 1,
-    borderColor: COLORS.border,
     padding: SPACING.lg,
     marginBottom: SPACING.lg,
   },
@@ -193,16 +247,11 @@ const styles = StyleSheet.create({
   chartTitle: {
     fontSize: 15,
     fontWeight: '700',
-    color: COLORS.textPrimary,
   },
-  chartHint: {
-    fontSize: 11,
-    color: COLORS.textMuted,
-  },
+  chartHint: { fontSize: 11 },
   sectionTitle: {
     fontSize: 16,
     fontWeight: '700',
-    color: COLORS.textPrimary,
     marginBottom: SPACING.md,
   },
   badgesGrid: {
@@ -212,31 +261,21 @@ const styles = StyleSheet.create({
   },
   badgeCard: {
     width: '48.5%',
-    backgroundColor: COLORS.surface,
     borderRadius: RADIUS.lg,
-    borderWidth: 1,
-    borderColor: COLORS.border,
     padding: SPACING.md,
     gap: 6,
   },
-  badgeCardLocked: {
-    opacity: 0.55,
-  },
   badgeIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: RADIUS.sm,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     alignItems: 'center',
     justifyContent: 'center',
   },
   badgeTitle: {
     fontSize: 13,
     fontWeight: '700',
-    color: COLORS.textPrimary,
     marginTop: 2,
   },
-  badgeSub: {
-    fontSize: 11,
-    color: COLORS.textSecondary,
-  },
+  badgeSub: { fontSize: 11 },
 });

@@ -1,9 +1,16 @@
 import React, { createContext, useContext, useMemo, useState } from 'react';
+import { useColorScheme } from 'react-native';
 import {
   DEFAULT_USER_PROFILE,
   INITIAL_EXERCISES,
   INITIAL_MEALS,
 } from '../data/mockData';
+import {
+  DARK_THEME,
+  LIGHT_THEME,
+  ThemeMode,
+  ThemePalette,
+} from '../theme/colors';
 import {
   ExerciseItem,
   MealCategory,
@@ -13,6 +20,10 @@ import {
 } from '../types/health';
 
 interface AppContextValue {
+  themeMode: ThemeMode;
+  theme: ThemePalette;
+  toggleTheme: () => void;
+  setThemeMode: (mode: ThemeMode) => void;
   isAuthenticated: boolean;
   profile: UserProfile;
   stepsToday: number;
@@ -46,6 +57,10 @@ function formatNowTime(): string {
 }
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
+  const systemScheme = useColorScheme();
+  const [themeMode, setThemeMode] = useState<ThemeMode>(
+    systemScheme === 'light' ? 'light' : 'dark'
+  );
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [profile, setProfile] = useState<UserProfile>(DEFAULT_USER_PROFILE);
   const [stepsToday] = useState(8420);
@@ -58,6 +73,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   ]);
   const [meals, setMeals] = useState<MealItem[]>(INITIAL_MEALS);
   const [exercises, setExercises] = useState<ExerciseItem[]>(INITIAL_EXERCISES);
+
+  const theme = themeMode === 'dark' ? DARK_THEME : LIGHT_THEME;
+
+  const toggleTheme = () => {
+    setThemeMode((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  };
 
   const activeCaloriesBurned = useMemo(() => {
     const workoutCalories = exercises
@@ -140,6 +161,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const value = useMemo(
     () => ({
+      themeMode,
+      theme,
+      toggleTheme,
+      setThemeMode,
       isAuthenticated,
       profile,
       stepsToday,
@@ -158,6 +183,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       toggleExerciseCompleted,
     }),
     [
+      themeMode,
+      theme,
       isAuthenticated,
       profile,
       stepsToday,

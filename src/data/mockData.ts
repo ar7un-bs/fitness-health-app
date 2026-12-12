@@ -182,10 +182,10 @@ export const PROGRESS_DATA = {
 } as const;
 
 export const SLEEP_STAGES = [
-  { label: 'Deep', duration: '1h 52m', pct: 24, color: '#9D7BFF' },
-  { label: 'REM', duration: '1h 45m', pct: 23, color: '#22D3EE' },
-  { label: 'Light', duration: '3h 48m', pct: 49, color: '#10E589' },
-  { label: 'Awake', duration: '17m', pct: 4, color: '#FF5A79' },
+  { label: 'Deep', duration: '1h 52m', pct: 24, shade: 'accent' },
+  { label: 'REM', duration: '1h 45m', pct: 23, shade: 'contrast' },
+  { label: 'Light', duration: '3h 48m', pct: 49, shade: 'secondary' },
+  { label: 'Awake', duration: '17m', pct: 4, shade: 'muted' },
 ] as const;
 
 export const SCANNED_FOOD_PRESETS: ScannedFoodPreset[] = [
@@ -304,8 +304,8 @@ export const POSTURE_ASSESSMENTS: Record<
 };
 
 export const MILESTONE_BADGES = [
-  { id: 'b1', title: '10K Step Club', subtitle: '7 days in a row', unlocked: true, accent: '#B8FF3C' },
-  { id: 'b2', title: 'Hydration Pro', subtitle: '2.7L daily goal', unlocked: true, accent: '#22D3EE' },
-  { id: 'b3', title: 'Iron Consistency', subtitle: '12-day workout streak', unlocked: true, accent: '#10E589' },
-  { id: 'b4', title: 'Posture Guardian', subtitle: 'Score 85+ 5 times', unlocked: false, accent: '#9D7BFF' },
+  { id: 'b1', title: '10K Step Club', subtitle: '7 days in a row', unlocked: true, featured: true },
+  { id: 'b2', title: 'Hydration Pro', subtitle: '2.7L daily goal', unlocked: true, featured: false },
+  { id: 'b3', title: 'Iron Consistency', subtitle: '12-day workout streak', unlocked: true, featured: false },
+  { id: 'b4', title: 'Posture Guardian', subtitle: 'Score 85+ 5 times', unlocked: false, featured: false },
 ] as const;

@@ -1,7 +1,15 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
-import { COLORS, SPACING } from '../theme/colors';
+import Svg, {
+  Circle,
+  Defs,
+  Line,
+  LinearGradient,
+  Path,
+  Stop,
+} from 'react-native-svg';
+import { SPACING } from '../theme/colors';
+import { useAppContext } from '../context/AppContext';
 
 interface SparklineChartProps {
   values: readonly number[];
@@ -13,12 +21,14 @@ interface SparklineChartProps {
 export function SparklineChart({
   values,
   labels,
-  color = COLORS.coral,
-  height = 130,
+  color,
+  height = 136,
 }: SparklineChartProps) {
+  const { theme } = useAppContext();
+  const lineColor = color ?? theme.textPrimary;
   const width = 310;
   const padX = 14;
-  const padY = 16;
+  const padY = 18;
   const minVal = Math.min(...values);
   const maxVal = Math.max(...values);
   const range = Math.max(1, maxVal - minVal);
@@ -34,44 +44,77 @@ export function SparklineChart({
   });
 
   const linePath = points
-    .map((pt, idx) => `${idx === 0 ? 'M' : 'L'} ${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`)
+    .map(
+      (pt, idx) =>
+        `${idx === 0 ? 'M' : 'L'} ${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`
+    )
     .join(' ');
 
-  const areaPath = `${linePath} L ${points[points.length - 1].x.toFixed(1)} ${height - 4} L ${points[0].x.toFixed(1)} ${height - 4} Z`;
+  const areaPath = `${linePath} L ${points[points.length - 1].x.toFixed(1)} ${
+    height - 4
+  } L ${points[0].x.toFixed(1)} ${height - 4} Z`;
+
+  const last = points[points.length - 1];
 
   return (
     <View>
       <Svg width="100%" height={height} viewBox={`0 0 ${width} ${height}`}>
         <Defs>
-          <LinearGradient id="sparkFill" x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0%" stopColor={color} stopOpacity="0.32" />
-            <Stop offset="100%" stopColor={color} stopOpacity="0.0" />
+          <LinearGradient id="brandSparkFill" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0%" stopColor={theme.accent} stopOpacity="0.18" />
+            <Stop offset="100%" stopColor={theme.accent} stopOpacity="0.0" />
           </LinearGradient>
         </Defs>
-        <Path d={areaPath} fill="url(#sparkFill)" />
+
+        {[0.25, 0.55, 0.85].map((ratio, idx) => (
+          <Line
+            key={`grid-${idx}`}
+            x1={padX}
+            y1={height * ratio}
+            x2={width - padX}
+            y2={height * ratio}
+            stroke={theme.border}
+            strokeWidth={1}
+            strokeDasharray="3 4"
+          />
+        ))}
+
+        <Line
+          x1={last.x}
+          y1={last.y}
+          x2={last.x}
+          y2={height - 6}
+          stroke={theme.accent}
+          strokeWidth={1.5}
+          strokeDasharray="3 3"
+        />
+
+        <Path d={areaPath} fill="url(#brandSparkFill)" />
         <Path
           d={linePath}
-          stroke={color}
-          strokeWidth={3}
+          stroke={lineColor}
+          strokeWidth={2.2}
           strokeLinecap="round"
           strokeLinejoin="round"
           fill="none"
         />
-        {points.map((pt, idx) => (
-          <Circle
-            key={`pt-${idx}`}
-            cx={pt.x}
-            cy={pt.y}
-            r={idx === points.length - 1 ? 5 : 3.5}
-            fill={idx === points.length - 1 ? COLORS.textPrimary : color}
-            stroke={color}
-            strokeWidth={2}
-          />
-        ))}
+
+        <Circle
+          cx={last.x}
+          cy={last.y}
+          r={5}
+          fill={theme.accent}
+          stroke={theme.bg}
+          strokeWidth={2}
+        />
       </Svg>
+
       <View style={styles.labelsRow}>
         {labels.map((label, idx) => (
-          <Text key={`${label}-${idx}`} style={styles.label}>
+          <Text
+            key={`${label}-${idx}`}
+            style={[styles.label, { color: theme.textMuted }]}
+          >
             {label}
           </Text>
         ))}
@@ -89,6 +132,5 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: 11,
-    color: COLORS.textMuted,
   },
 });

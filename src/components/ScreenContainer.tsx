@@ -10,7 +10,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, RADIUS, SPACING } from '../theme/colors';
+import { RADIUS, SPACING } from '../theme/colors';
+import { useAppContext } from '../context/AppContext';
 
 interface ScreenContainerProps {
   children: React.ReactNode;
@@ -18,6 +19,8 @@ interface ScreenContainerProps {
   subtitle?: string;
   onBack?: () => void;
   rightElement?: React.ReactNode;
+  showThemeToggle?: boolean;
+  hasFloatingDock?: boolean;
   scrollable?: boolean;
   contentStyle?: ViewStyle;
 }
@@ -28,35 +31,74 @@ export function ScreenContainer({
   subtitle,
   onBack,
   rightElement,
+  showThemeToggle = false,
+  hasFloatingDock = false,
   scrollable = true,
   contentStyle,
 }: ScreenContainerProps) {
+  const { theme, themeMode, toggleTheme } = useAppContext();
+
   const header =
-    title || onBack || rightElement ? (
+    title || onBack || rightElement || showThemeToggle ? (
       <View style={styles.header}>
         <View style={styles.headerLeft}>
           {onBack ? (
             <TouchableOpacity
               onPress={onBack}
-              style={styles.backBtn}
-              activeOpacity={0.75}
+              style={[
+                styles.circleBtn,
+                { backgroundColor: theme.contrastBg },
+              ]}
+              activeOpacity={0.8}
               accessibilityLabel="Go back"
             >
-              <Ionicons name="chevron-back" size={20} color={COLORS.textPrimary} />
+              <Ionicons name="chevron-back" size={20} color={theme.onContrast} />
             </TouchableOpacity>
           ) : null}
-          <View>
-            {title ? <Text style={styles.title}>{title}</Text> : null}
-            {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+          <View style={styles.titleBlock}>
+            {title ? (
+              <Text style={[styles.title, { color: theme.textPrimary }]}>
+                {title}
+              </Text>
+            ) : null}
+            {subtitle ? (
+              <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
+                {subtitle}
+              </Text>
+            ) : null}
           </View>
         </View>
-        {rightElement ? <View>{rightElement}</View> : null}
+
+        <View style={styles.headerRight}>
+          {showThemeToggle ? (
+            <TouchableOpacity
+              onPress={toggleTheme}
+              style={[
+                styles.circleBtn,
+                {
+                  backgroundColor: theme.surface,
+                  borderWidth: 1,
+                  borderColor: theme.border,
+                },
+              ]}
+              activeOpacity={0.8}
+              accessibilityLabel="Toggle dark or light mode"
+            >
+              <Ionicons
+                name={themeMode === 'dark' ? 'sunny-outline' : 'moon-outline'}
+                size={18}
+                color={theme.textPrimary}
+              />
+            </TouchableOpacity>
+          ) : null}
+          {rightElement}
+        </View>
       </View>
     ) : null;
 
   return (
     <LinearGradient
-      colors={['#0A0D12', '#0E141F', '#0A0D12']}
+      colors={[theme.bgGradientTop, theme.bg, theme.bgGradientBottom]}
       style={styles.gradient}
     >
       <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
@@ -64,13 +106,25 @@ export function ScreenContainer({
         {scrollable ? (
           <ScrollView
             style={styles.scroll}
-            contentContainerStyle={[styles.scrollContent, contentStyle]}
+            contentContainerStyle={[
+              styles.scrollContent,
+              { paddingBottom: hasFloatingDock ? 108 : 36 },
+              contentStyle,
+            ]}
             showsVerticalScrollIndicator={false}
           >
             {children}
           </ScrollView>
         ) : (
-          <View style={[styles.flexContent, contentStyle]}>{children}</View>
+          <View
+            style={[
+              styles.flexContent,
+              { paddingBottom: hasFloatingDock ? 96 : 16 },
+              contentStyle,
+            ]}
+          >
+            {children}
+          </View>
         )}
       </SafeAreaView>
     </LinearGradient>
@@ -78,12 +132,8 @@ export function ScreenContainer({
 }
 
 const styles = StyleSheet.create({
-  gradient: {
-    flex: 1,
-  },
-  safeArea: {
-    flex: 1,
-  },
+  gradient: { flex: 1 },
+  safeArea: { flex: 1 },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -91,6 +141,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.lg,
     paddingTop: SPACING.sm,
     paddingBottom: SPACING.md,
+    gap: SPACING.md,
   },
   headerLeft: {
     flexDirection: 'row',
@@ -98,33 +149,33 @@ const styles = StyleSheet.create({
     gap: SPACING.md,
     flex: 1,
   },
-  backBtn: {
+  titleBlock: {
+    flex: 1,
+  },
+  headerRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
+  },
+  circleBtn: {
     width: 40,
     height: 40,
     borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
   title: {
-    fontSize: 21,
+    fontSize: 20,
     fontWeight: '700',
-    color: COLORS.textPrimary,
-    letterSpacing: -0.3,
+    letterSpacing: -0.4,
   },
   subtitle: {
     fontSize: 12,
-    color: COLORS.textSecondary,
     marginTop: 2,
   },
-  scroll: {
-    flex: 1,
-  },
+  scroll: { flex: 1 },
   scrollContent: {
     paddingHorizontal: SPACING.lg,
-    paddingBottom: 32,
   },
   flexContent: {
     flex: 1,
