@@ -4,6 +4,7 @@ import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../types/navigation';
 import { RADIUS, SPACING } from '../theme/colors';
 import { ScreenContainer } from '../components/ScreenContainer';
+import { SegmentedControl } from '../components/SegmentedControl';
 import { SparklineChart } from '../components/SparklineChart';
 import { HEALTH_METRICS_SERIES } from '../data/mockData';
 import { useAppContext } from '../context/AppContext';
@@ -88,63 +89,22 @@ export function HealthMetricsScreen({ navigation }: Props) {
           color={theme.textPrimary}
         />
 
-        <View style={styles.rangeRow}>
-          {(['Today', '7D', '30D'] as const).map((tab) => {
-            const active = range === tab;
-            return (
-              <TouchableOpacity
-                key={tab}
-                style={[
-                  styles.rangeChip,
-                  {
-                    backgroundColor: active
-                      ? theme.contrastBg
-                      : theme.bgElevated,
-                  },
-                ]}
-                onPress={() => setRange(tab)}
-              >
-                <Text
-                  style={[
-                    styles.rangeText,
-                    { color: active ? theme.onContrast : theme.textSecondary },
-                  ]}
-                >
-                  {tab}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
+        <SegmentedControl
+          options={['Today', '7D', '30D'] as const}
+          value={range}
+          onChange={setRange}
+          variant="contrast"
+        />
       </View>
 
       {/* Section Tabs (Overview / Biometrics / Readiness) */}
-      <View style={styles.pillTabsRow}>
-        {(['Overview', 'Biometrics', 'Readiness'] as const).map((tab) => {
-          const active = sectionTab === tab;
-          return (
-            <TouchableOpacity
-              key={tab}
-              style={[
-                styles.pillTab,
-                {
-                  backgroundColor: active ? theme.accent : theme.surface,
-                  borderColor: active ? theme.accent : theme.border,
-                },
-              ]}
-              onPress={() => setSectionTab(tab)}
-            >
-              <Text
-                style={[
-                  styles.pillTabText,
-                  { color: active ? theme.onAccent : theme.textSecondary },
-                ]}
-              >
-                {tab}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
+      <View style={styles.pillTabsWrap}>
+        <SegmentedControl
+          options={['Overview', 'Biometrics', 'Readiness'] as const}
+          value={sectionTab}
+          onChange={setSectionTab}
+          variant="accent"
+        />
       </View>
 
       {/* Hairline Key-Value Data Table */}
@@ -231,36 +191,8 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     marginTop: 2,
   },
-  rangeRow: {
-    flexDirection: 'row',
-    gap: SPACING.sm,
-    marginTop: SPACING.xs,
-  },
-  rangeChip: {
-    flex: 1,
-    paddingVertical: 8,
-    borderRadius: RADIUS.pill,
-    alignItems: 'center',
-  },
-  rangeText: {
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  pillTabsRow: {
-    flexDirection: 'row',
-    gap: SPACING.sm,
+  pillTabsWrap: {
     marginBottom: SPACING.lg,
-  },
-  pillTab: {
-    flex: 1,
-    paddingVertical: 10,
-    borderRadius: RADIUS.pill,
-    borderWidth: 1,
-    alignItems: 'center',
-  },
-  pillTabText: {
-    fontSize: 12,
-    fontWeight: '700',
   },
   tableCard: {
     borderRadius: RADIUS.xl,

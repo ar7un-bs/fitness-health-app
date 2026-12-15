@@ -7,7 +7,10 @@ import {
   View,
   ViewStyle,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { RADIUS, SPACING } from '../theme/colors';
@@ -37,6 +40,8 @@ export function ScreenContainer({
   contentStyle,
 }: ScreenContainerProps) {
   const { theme, themeMode, toggleTheme } = useAppContext();
+  const insets = useSafeAreaInsets();
+  const dockClearance = Math.max(insets.bottom, 12) + 94;
 
   const header =
     title || onBack || rightElement || showThemeToggle ? (
@@ -47,22 +52,36 @@ export function ScreenContainer({
               onPress={onBack}
               style={[
                 styles.circleBtn,
-                { backgroundColor: theme.contrastBg },
+                {
+                  backgroundColor: theme.surface,
+                  borderWidth: 1,
+                  borderColor: theme.border,
+                },
               ]}
               activeOpacity={0.8}
               accessibilityLabel="Go back"
             >
-              <Ionicons name="chevron-back" size={20} color={theme.onContrast} />
+              <Ionicons
+                name="chevron-back"
+                size={19}
+                color={theme.textPrimary}
+              />
             </TouchableOpacity>
           ) : null}
           <View style={styles.titleBlock}>
             {title ? (
-              <Text style={[styles.title, { color: theme.textPrimary }]}>
+              <Text
+                style={[styles.title, { color: theme.textPrimary }]}
+                numberOfLines={1}
+              >
                 {title}
               </Text>
             ) : null}
             {subtitle ? (
-              <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
+              <Text
+                style={[styles.subtitle, { color: theme.textSecondary }]}
+                numberOfLines={1}
+              >
                 {subtitle}
               </Text>
             ) : null}
@@ -86,7 +105,7 @@ export function ScreenContainer({
             >
               <Ionicons
                 name={themeMode === 'dark' ? 'sunny-outline' : 'moon-outline'}
-                size={18}
+                size={17}
                 color={theme.textPrimary}
               />
             </TouchableOpacity>
@@ -108,7 +127,7 @@ export function ScreenContainer({
             style={styles.scroll}
             contentContainerStyle={[
               styles.scrollContent,
-              { paddingBottom: hasFloatingDock ? 108 : 36 },
+              { paddingBottom: hasFloatingDock ? dockClearance : 32 },
               contentStyle,
             ]}
             showsVerticalScrollIndicator={false}
@@ -119,13 +138,24 @@ export function ScreenContainer({
           <View
             style={[
               styles.flexContent,
-              { paddingBottom: hasFloatingDock ? 96 : 16 },
+              { paddingBottom: hasFloatingDock ? dockClearance : 16 },
               contentStyle,
             ]}
           >
             {children}
           </View>
         )}
+
+        {hasFloatingDock ? (
+          <LinearGradient
+            colors={['transparent', theme.bg]}
+            style={[
+              styles.bottomFade,
+              { height: Math.max(insets.bottom, 12) + 84 },
+            ]}
+            pointerEvents="none"
+          />
+        ) : null}
       </SafeAreaView>
     </LinearGradient>
   );
@@ -149,25 +179,23 @@ const styles = StyleSheet.create({
     gap: SPACING.md,
     flex: 1,
   },
-  titleBlock: {
-    flex: 1,
-  },
+  titleBlock: { flex: 1 },
   headerRight: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.sm,
   },
   circleBtn: {
-    width: 40,
-    height: 40,
+    width: 38,
+    height: 38,
     borderRadius: RADIUS.pill,
     alignItems: 'center',
     justifyContent: 'center',
   },
   title: {
-    fontSize: 20,
-    fontWeight: '700',
-    letterSpacing: -0.4,
+    fontSize: 21,
+    fontWeight: '800',
+    letterSpacing: -0.5,
   },
   subtitle: {
     fontSize: 12,
@@ -180,5 +208,11 @@ const styles = StyleSheet.create({
   flexContent: {
     flex: 1,
     paddingHorizontal: SPACING.lg,
+  },
+  bottomFade: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
   },
 });

@@ -1,12 +1,22 @@
-import React from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  Animated,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import {
   DarkTheme,
   DefaultTheme,
   NavigationContainer,
 } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import {
+  BottomTabBarProps,
+  createBottomTabNavigator,
+} from '@react-navigation/bottom-tabs';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { MainTabParamList, RootStackParamList } from '../types/navigation';
 import { useAppContext } from '../context/AppContext';
@@ -21,72 +31,159 @@ import { WaterSleepScreen } from '../screens/WaterSleepScreen';
 import { ProgressTrackingScreen } from '../screens/ProgressTrackingScreen';
 import { FoodScannerScreen } from '../screens/FoodScannerScreen';
 import { PostureCheckerScreen } from '../screens/PostureCheckerScreen';
+import { MenuHubScreen } from '../screens/MenuHubScreen';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 const Tab = createBottomTabNavigator<MainTabParamList>();
 
-function MainTabsNavigator() {
+const TAB_CONFIG: Record<
+  keyof MainTabParamList,
+  {
+    label: string;
+    activeIcon: keyof typeof Ionicons.glyphMap;
+    inactiveIcon: keyof typeof Ionicons.glyphMap;
+  }
+> = {
+  Dashboard: {
+    label: 'Home',
+    activeIcon: 'home',
+    inactiveIcon: 'home-outline',
+  },
+  DietPlan: {
+    label: 'Diet',
+    activeIcon: 'nutrition',
+    inactiveIcon: 'nutrition-outline',
+  },
+  WorkoutPlan: {
+    label: 'Train',
+    activeIcon: 'barbell',
+    inactiveIcon: 'barbell-outline',
+  },
+  ProgressTracking: {
+    label: 'Stats',
+    activeIcon: 'stats-chart',
+    inactiveIcon: 'stats-chart-outline',
+  },
+  MenuHub: {
+    label: 'Menu',
+    activeIcon: 'grid',
+    inactiveIcon: 'grid-outline',
+  },
+};
+
+function FloatingCapsuleDock({ state, navigation }: BottomTabBarProps) {
   const { theme } = useAppContext();
+  const insets = useSafeAreaInsets();
+  const bottomOffset = Math.max(insets.bottom, 10) + 8;
+  const [dockWidth, setDockWidth] = useState(0);
+  const selectedTab = useRef(new Animated.Value(state.index)).current;
+  const tabWidth = Math.max(0, dockWidth - styles.dockCapsule.paddingHorizontal * 2)
+    / state.routes.length;
+
+  useEffect(() => {
+    Animated.spring(selectedTab, {
+      toValue: state.index,
+      stiffness: 180,
+      damping: 20,
+      mass: 0.8,
+      useNativeDriver: true,
+    }).start();
+  }, [selectedTab, state.index]);
 
   return (
-    <Tab.Navigator
-      screenOptions={({ route }) => ({
-        headerShown: false,
-        tabBarShowLabel: false,
-        tabBarStyle: {
-          position: 'absolute',
-          left: 20,
-          right: 20,
-          bottom: Platform.OS === 'ios' ? 22 : 16,
-          height: 64,
-          borderRadius: 999,
-          backgroundColor: theme.dockBg,
-          borderTopWidth: 0,
-          elevation: 10,
-          shadowColor: '#000',
-          shadowOpacity: 0.22,
-          shadowRadius: 16,
-          shadowOffset: { width: 0, height: 8 },
-          paddingHorizontal: 10,
-          paddingBottom: 0,
-        },
-        tabBarItemStyle: {
-          height: 64,
-          justifyContent: 'center',
-          alignItems: 'center',
-        },
-        tabBarIcon: ({ focused }) => {
-          const iconMap: Record<
-            keyof MainTabParamList,
-            keyof typeof Ionicons.glyphMap
-          > = {
-            Dashboard: focused ? 'home' : 'home-outline',
-            DietPlan: focused ? 'nutrition' : 'nutrition-outline',
-            WorkoutPlan: focused ? 'barbell' : 'barbell-outline',
-            ProgressTracking: focused ? 'stats-chart' : 'stats-chart-outline',
+    <View
+      pointerEvents="box-none"
+      style={[styles.dockWrapper, { bottom: bottomOffset }]}
+    >
+      <View
+        style={[
+          styles.dockCapsule,
+          {
+            backgroundColor: theme.dockBg,
+            borderColor: theme.border,
+          },
+        ]}
+        onLayout={(event) => setDockWidth(event.nativeEvent.layout.width)}
+      >
+        {tabWidth > 0 ? (
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              styles.dockSelection,
+              {
+                width: tabWidth,
+                backgroundColor: theme.dockActiveBg,
+                transform: [{ translateX: Animated.multiply(selectedTab, tabWidth) }],
+              },
+            ]}
+          />
+        ) : null}
+        {state.routes.map((route, index) => {
+          const routeName = route.name as keyof MainTabParamList;
+          const cfg = TAB_CONFIG[routeName];
+          const isFocused = state.index === index;
+
+          const onPress = () => {
+            const event = navigation.emit({
+              type: 'tabPress',
+              target: route.key,
+              canPreventDefault: true,
+            });
+            if (!isFocused && !event.defaultPrevented) {
+              navigation.navigate(route.name);
+            }
           };
 
           return (
-            <View
-              style={[
-                styles.dockItem,
-                focused && { backgroundColor: theme.dockActiveBg },
-              ]}
+            <TouchableOpacity
+              key={route.key}
+              accessibilityRole="button"
+              accessibilityState={isFocused ? { selected: true } : {}}
+              onPress={onPress}
+              activeOpacity={0.85}
+              style={styles.dockTab}
             >
               <Ionicons
-                name={iconMap[route.name]}
-                size={21}
-                color={focused ? theme.dockActiveIcon : theme.dockInactiveIcon}
+                name={isFocused ? cfg.activeIcon : cfg.inactiveIcon}
+                size={19}
+                color={isFocused ? theme.dockActiveIcon : theme.dockInactiveIcon}
               />
-            </View>
+              {isFocused ? (
+                <Text
+                  style={[
+                    styles.dockActiveLabel,
+                    { color: theme.dockActiveIcon },
+                  ]}
+                >
+                  {cfg.label}
+                </Text>
+              ) : null}
+            </TouchableOpacity>
           );
+        })}
+      </View>
+    </View>
+  );
+}
+
+function MainTabsNavigator() {
+  return (
+    <Tab.Navigator
+      tabBar={(props) => <FloatingCapsuleDock {...props} />}
+      screenOptions={{
+        headerShown: false,
+        animation: 'shift',
+        transitionSpec: {
+          animation: 'timing',
+          config: { duration: 220 },
         },
-      })}
+      }}
     >
       <Tab.Screen name="Dashboard" component={DashboardScreen} />
       <Tab.Screen name="DietPlan" component={DietPlanScreen} />
       <Tab.Screen name="WorkoutPlan" component={WorkoutPlanScreen} />
       <Tab.Screen name="ProgressTracking" component={ProgressTrackingScreen} />
+      <Tab.Screen name="MenuHub" component={MenuHubScreen} />
     </Tab.Navigator>
   );
 }
@@ -131,11 +228,48 @@ export function AppNavigator() {
 }
 
 const styles = StyleSheet.create({
-  dockItem: {
-    width: 46,
+  dockWrapper: {
+    position: 'absolute',
+    left: 18,
+    right: 18,
+    alignItems: 'center',
+  },
+  dockCapsule: {
+    width: '100%',
+    maxWidth: 420,
+    height: 62,
+    borderRadius: 999,
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 8,
+    shadowColor: '#000',
+    shadowOpacity: 0.24,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 12,
+  },
+  dockSelection: {
+    position: 'absolute',
+    left: 8,
+    top: 7,
     height: 46,
     borderRadius: 23,
+  },
+  dockTab: {
+    flex: 1,
+    height: 46,
+    paddingHorizontal: 4,
+    borderRadius: 23,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 6,
+  },
+  dockActiveLabel: {
+    fontSize: 12,
+    fontWeight: '800',
+    letterSpacing: -0.2,
   },
 });

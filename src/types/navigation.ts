@@ -5,6 +5,7 @@ export type MainTabParamList = {
   DietPlan: undefined;
   WorkoutPlan: undefined;
   ProgressTracking: undefined;
+  MenuHub: undefined;
 };
 
 export type RootStackParamList = {

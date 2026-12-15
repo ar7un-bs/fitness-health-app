@@ -32,7 +32,6 @@ export function DashboardScreen() {
     waterMl,
     meals,
     exercises,
-    signOut,
   } = useAppContext();
 
   const nutritionTotals = useMemo(() => {
@@ -47,7 +46,6 @@ export function DashboardScreen() {
 
   return (
     <ScreenContainer hasFloatingDock>
-      {/* Top Bar matching reference screen */}
       <View style={styles.topHeader}>
         <TouchableOpacity
           style={styles.profileRow}
@@ -76,14 +74,21 @@ export function DashboardScreen() {
 
         <View style={styles.headerActions}>
           <TouchableOpacity
-            style={[styles.circleAction, { backgroundColor: theme.contrastBg }]}
+            style={[
+              styles.circleAction,
+              {
+                backgroundColor: theme.surface,
+                borderWidth: 1,
+                borderColor: theme.border,
+              },
+            ]}
             onPress={toggleTheme}
             accessibilityLabel="Toggle dark or light mode"
           >
             <Ionicons
               name={themeMode === 'dark' ? 'sunny-outline' : 'moon-outline'}
-              size={18}
-              color={theme.onContrast}
+              size={17}
+              color={theme.textPrimary}
             />
           </TouchableOpacity>
           <TouchableOpacity
@@ -95,18 +100,18 @@ export function DashboardScreen() {
                 borderColor: theme.border,
               },
             ]}
-            onPress={() => {
-              signOut();
-              navigation.replace('Auth', { initialMode: 'login' });
-            }}
-            accessibilityLabel="Account switch"
+            onPress={() => navigation.navigate('MenuHub')}
+            accessibilityLabel="Open menu"
           >
-            <Ionicons name="log-out-outline" size={18} color={theme.textPrimary} />
+            <Ionicons
+              name="ellipsis-horizontal"
+              size={18}
+              color={theme.textPrimary}
+            />
           </TouchableOpacity>
         </View>
       </View>
 
-      {/* Hero Summary Card (Reference Screen 1 style) */}
       <View
         style={[
           styles.heroCard,
@@ -116,7 +121,7 @@ export function DashboardScreen() {
         <View style={styles.heroTopRow}>
           <View>
             <Text style={[styles.heroEyebrow, { color: theme.textSecondary }]}>
-              Daily Steps & Energy
+              Daily Steps &amp; Energy
             </Text>
             <Text style={[styles.heroBigNum, { color: theme.textPrimary }]}>
               {stepsToday.toLocaleString()}
@@ -139,7 +144,7 @@ export function DashboardScreen() {
             values={WEEKLY_ACTIVITY_STEPS}
             secondaryValues={WEEKLY_GOAL_PACE}
             labels={WEEK_DAYS}
-            height={104}
+            height={102}
             highlightIndex={6}
           />
         </View>
@@ -169,15 +174,22 @@ export function DashboardScreen() {
         </View>
       </View>
 
-      {/* 2x2 Metrics Grid (3 neutral + 1 featured chartreuse card) */}
       <View style={styles.sectionHeader}>
         <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
           Monitors
         </Text>
-        <TouchableOpacity onPress={() => navigation.navigate('HealthMetrics')}>
+        <TouchableOpacity
+          onPress={() => navigation.navigate('MenuHub')}
+          style={styles.viewAllBtn}
+        >
           <Text style={[styles.viewAll, { color: theme.textSecondary }]}>
-            View all
+            All tools
           </Text>
+          <Ionicons
+            name="chevron-forward"
+            size={14}
+            color={theme.textSecondary}
+          />
         </TouchableOpacity>
       </View>
 
@@ -227,82 +239,6 @@ export function DashboardScreen() {
           onPress={() => navigation.navigate('PostureChecker')}
         />
       </View>
-
-      {/* Restrained Quick Access Rows */}
-      <View style={styles.sectionHeader}>
-        <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
-          Smart Tools
-        </Text>
-      </View>
-
-      <View
-        style={[
-          styles.toolsContainer,
-          { backgroundColor: theme.surface, borderColor: theme.border },
-        ]}
-      >
-        {[
-          {
-            title: 'AI Food Scanner',
-            sub: 'Barcode & meal macro detection',
-            icon: 'scan-outline' as const,
-            route: 'FoodScanner' as const,
-          },
-          {
-            title: 'Posture Checker',
-            sub: 'Neck, shoulder & spine telemetry',
-            icon: 'body-outline' as const,
-            route: 'PostureChecker' as const,
-          },
-          {
-            title: 'Health Metrics',
-            sub: 'SpO2, blood pressure, HRV & BMI',
-            icon: 'pulse-outline' as const,
-            route: 'HealthMetrics' as const,
-          },
-          {
-            title: 'Water & Sleep',
-            sub: 'Hydration log & sleep stages',
-            icon: 'moon-outline' as const,
-            route: 'WaterSleep' as const,
-          },
-        ].map((item, idx, arr) => (
-          <TouchableOpacity
-            key={item.route}
-            style={[
-              styles.toolRow,
-              idx < arr.length - 1 && {
-                borderBottomWidth: 1,
-                borderBottomColor: theme.border,
-              },
-            ]}
-            onPress={() => navigation.navigate(item.route)}
-            activeOpacity={0.78}
-          >
-            <View
-              style={[
-                styles.toolIconCircle,
-                { backgroundColor: theme.surfaceAlt },
-              ]}
-            >
-              <Ionicons name={item.icon} size={18} color={theme.textPrimary} />
-            </View>
-            <View style={styles.toolText}>
-              <Text style={[styles.toolTitle, { color: theme.textPrimary }]}>
-                {item.title}
-              </Text>
-              <Text style={[styles.toolSub, { color: theme.textSecondary }]}>
-                {item.sub}
-              </Text>
-            </View>
-            <Ionicons
-              name="chevron-forward"
-              size={16}
-              color={theme.textMuted}
-            />
-          </TouchableOpacity>
-        ))}
-      </View>
     </ScreenContainer>
   );
 }
@@ -320,9 +256,9 @@ const styles = StyleSheet.create({
     gap: SPACING.md,
   },
   avatarCircle: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -332,7 +268,7 @@ const styles = StyleSheet.create({
   },
   userName: {
     fontSize: 17,
-    fontWeight: '700',
+    fontWeight: '800',
     letterSpacing: -0.3,
   },
   userGoal: {
@@ -344,9 +280,9 @@ const styles = StyleSheet.create({
     gap: SPACING.sm,
   },
   circleAction: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -428,6 +364,11 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     letterSpacing: -0.2,
   },
+  viewAllBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+  },
   viewAll: {
     fontSize: 12,
     fontWeight: '600',
@@ -436,32 +377,5 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: SPACING.md,
     marginBottom: SPACING.md,
-  },
-  toolsContainer: {
-    borderRadius: RADIUS.xl,
-    borderWidth: 1,
-    overflow: 'hidden',
-  },
-  toolRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: SPACING.md + 2,
-    gap: SPACING.md,
-  },
-  toolIconCircle: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  toolText: { flex: 1 },
-  toolTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  toolSub: {
-    fontSize: 12,
-    marginTop: 1,
   },
 });

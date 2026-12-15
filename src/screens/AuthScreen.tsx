@@ -13,6 +13,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { RootStackParamList } from '../types/navigation';
 import { RADIUS, SPACING } from '../theme/colors';
 import { ScreenContainer } from '../components/ScreenContainer';
+import { SegmentedControl } from '../components/SegmentedControl';
 import { useAppContext } from '../context/AppContext';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Auth'>;
@@ -74,38 +75,15 @@ export function AuthScreen({ navigation, route }: Props) {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.content}
       >
-        <View
-          style={[
-            styles.modeSwitch,
-            { backgroundColor: theme.surface, borderColor: theme.border },
-          ]}
-        >
-          {(['login', 'register'] as const).map((tab) => {
-            const active = mode === tab;
-            return (
-              <TouchableOpacity
-                key={tab}
-                style={[
-                  styles.modeTab,
-                  active && { backgroundColor: theme.accent },
-                ]}
-                onPress={() => {
-                  setMode(tab);
-                  setError(null);
-                }}
-                activeOpacity={0.85}
-              >
-                <Text
-                  style={[
-                    styles.modeText,
-                    { color: active ? theme.onAccent : theme.textSecondary },
-                  ]}
-                >
-                  {tab === 'login' ? 'Sign In' : 'Register'}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
+        <View style={styles.segmentWrap}>
+          <SegmentedControl
+            options={['Sign In', 'Register'] as const}
+            value={mode === 'login' ? 'Sign In' : 'Register'}
+            onChange={(selected) => {
+              setMode(selected === 'Sign In' ? 'login' : 'register');
+              setError(null);
+            }}
+          />
         </View>
 
         <View
@@ -272,22 +250,8 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
   },
-  modeSwitch: {
-    flexDirection: 'row',
-    borderRadius: RADIUS.pill,
-    padding: 4,
-    borderWidth: 1,
+  segmentWrap: {
     marginBottom: SPACING.xl,
-  },
-  modeTab: {
-    flex: 1,
-    paddingVertical: 11,
-    borderRadius: RADIUS.pill,
-    alignItems: 'center',
-  },
-  modeText: {
-    fontSize: 14,
-    fontWeight: '700',
   },
   card: {
     borderRadius: RADIUS.xl,

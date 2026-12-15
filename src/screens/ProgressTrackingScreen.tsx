@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { RADIUS, SPACING } from '../theme/colors';
 import { ScreenContainer } from '../components/ScreenContainer';
+import { SegmentedControl } from '../components/SegmentedControl';
 import { MiniBarChart } from '../components/MiniBarChart';
 import { MILESTONE_BADGES, PROGRESS_DATA } from '../data/mockData';
 import { useAppContext } from '../context/AppContext';
@@ -22,34 +23,12 @@ export function ProgressTrackingScreen() {
       hasFloatingDock
       showThemeToggle
     >
-      <View
-        style={[
-          styles.periodSwitch,
-          { backgroundColor: theme.surface, borderColor: theme.border },
-        ]}
-      >
-        {(['Daily', 'Weekly', 'Monthly'] as const).map((tab) => {
-          const active = period === tab;
-          return (
-            <TouchableOpacity
-              key={tab}
-              style={[
-                styles.periodTab,
-                active && { backgroundColor: theme.accent },
-              ]}
-              onPress={() => setPeriod(tab)}
-            >
-              <Text
-                style={[
-                  styles.periodText,
-                  { color: active ? theme.onAccent : theme.textSecondary },
-                ]}
-              >
-                {tab}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
+      <View style={styles.periodWrap}>
+        <SegmentedControl
+          options={['Daily', 'Weekly', 'Monthly'] as const}
+          value={period}
+          onChange={setPeriod}
+        />
       </View>
 
       <View style={styles.kpiRow}>
@@ -190,22 +169,8 @@ export function ProgressTrackingScreen() {
 }
 
 const styles = StyleSheet.create({
-  periodSwitch: {
-    flexDirection: 'row',
-    borderRadius: RADIUS.pill,
-    borderWidth: 1,
-    padding: 4,
+  periodWrap: {
     marginBottom: SPACING.lg,
-  },
-  periodTab: {
-    flex: 1,
-    paddingVertical: 9,
-    borderRadius: RADIUS.pill,
-    alignItems: 'center',
-  },
-  periodText: {
-    fontSize: 13,
-    fontWeight: '700',
   },
   kpiRow: {
     flexDirection: 'row',
