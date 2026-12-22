@@ -238,7 +238,7 @@ export function WheelPicker<T extends string | number>({
         onContentSizeChange={syncInitialPosition}
         showsVerticalScrollIndicator={false}
         snapToOffsets={snapOffsets}
-        decelerationRate="fast"
+        decelerationRate="normal"
         bounces={false}
         overScrollMode="never"
         nestedScrollEnabled

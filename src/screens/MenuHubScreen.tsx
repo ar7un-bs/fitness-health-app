@@ -98,13 +98,6 @@ export function MenuHubScreen() {
         title="Vitals & Recovery"
         items={[
           {
-            title: 'Health Metrics',
-            subtitle: 'Heart rate, HRV, SpO2 & blood pressure',
-            icon: 'pulse-outline',
-            badge: '72 bpm',
-            onPress: () => navigation.navigate('HealthMetrics'),
-          },
-          {
             title: 'Water & Sleep',
             subtitle: 'Hydration intake & sleep stage analysis',
             icon: 'water-outline',

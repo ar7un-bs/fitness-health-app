@@ -202,7 +202,6 @@ export function AuthScreen({ navigation, route }: Props) {
         <View style={styles.socialRow}>
           {[
             { label: 'Google', icon: 'logo-google' as const },
-            { label: 'Apple', icon: 'logo-apple' as const },
           ].map((provider) => (
             <TouchableOpacity
               key={provider.label}

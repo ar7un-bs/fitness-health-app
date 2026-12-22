@@ -128,11 +128,7 @@ export function DashboardScreen() {
     <ScreenContainer hasFloatingDock>
       {/* Calm Header */}
       <View style={styles.topHeader}>
-        <TouchableOpacity
-          style={styles.profileRow}
-          onPress={() => navigation.navigate('ProfileSetup', { isEditing: true })}
-          activeOpacity={0.82}
-        >
+        <View style={styles.profileRow}>
           <View
             style={[
               styles.avatarCircle,
@@ -151,7 +147,7 @@ export function DashboardScreen() {
               {profile.name}
             </Text>
           </View>
-        </TouchableOpacity>
+        </View>
 
         <ThemeToggleButton />
       </View>

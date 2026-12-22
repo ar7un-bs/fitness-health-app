@@ -1,19 +1,18 @@
 import React, { useEffect, useRef } from 'react';
 import {
   Animated,
+  Easing,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { RootStackParamList } from '../types/navigation';
 import { RADIUS, SPACING } from '../theme/colors';
-import { RingProgress } from '../components/RingProgress';
-import { AnimatedThemeBackground } from '../components/AnimatedThemeBackground';
-import { ThemeToggleButton } from '../components/ThemeToggleButton';
 import { useAppContext } from '../context/AppContext';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Splash'>;
@@ -21,242 +20,206 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Splash'>;
 export function SplashScreen({ navigation }: Props) {
   const { theme } = useAppContext();
   const fadeAnim = useRef(new Animated.Value(0)).current;
-  const scaleAnim = useRef(new Animated.Value(0.92)).current;
+  const slideAnim = useRef(new Animated.Value(20)).current;
 
   useEffect(() => {
     Animated.parallel([
       Animated.timing(fadeAnim, {
         toValue: 1,
         duration: 600,
+        easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
-      Animated.spring(scaleAnim, {
-        toValue: 1,
-        friction: 7,
+      Animated.timing(slideAnim, {
+        toValue: 0,
+        duration: 600,
+        easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
     ]).start();
-  }, [fadeAnim, scaleAnim]);
+  }, [fadeAnim, slideAnim]);
+
+  const handleGetStarted = () => {
+    navigation.replace('Auth', { initialMode: 'register' });
+  };
+
+  const handleLogin = () => {
+    navigation.replace('Auth', { initialMode: 'login' });
+  };
 
   return (
-    <AnimatedThemeBackground>
-      <SafeAreaView style={styles.safeArea}>
-        <View style={styles.topRow}>
-          <View
-            style={[
-              styles.pill,
-              { backgroundColor: theme.surface, borderColor: theme.border },
-            ]}
-          >
-            <View style={[styles.dot, { backgroundColor: theme.accent }]} />
-            <Text style={[styles.pillText, { color: theme.textSecondary }]}>
-              VITALPULSE OS
-            </Text>
-          </View>
+    <View style={[styles.container, { backgroundColor: theme.bg }]}>
+      {/* Top Luminous Halo / Glowing Arc Beam */}
+      <View style={styles.haloContainer}>
+        <LinearGradient
+          colors={['rgba(255, 234, 0, 0.45)', 'rgba(255, 234, 0, 0.1)', 'transparent']}
+          style={styles.haloBeam}
+          start={{ x: 0.5, y: 0 }}
+          end={{ x: 0.5, y: 1 }}
+        />
+      </View>
 
-          <ThemeToggleButton />
-        </View>
+      <SafeAreaView style={styles.safeArea}>
+        <View style={styles.spacer} />
 
         <Animated.View
           style={[
-            styles.centerBlock,
-            { opacity: fadeAnim, transform: [{ scale: scaleAnim }] },
+            styles.contentBlock,
+            { opacity: fadeAnim, transform: [{ translateY: slideAnim }] },
           ]}
         >
-          <View
-            style={[styles.ringGlow, { backgroundColor: theme.accentSoft }]}
-          >
-            <RingProgress
-              size={140}
-              strokeWidth={10}
-              progress={0.82}
-              color={theme.accent}
-              trackColor={theme.surfaceAlt}
-            >
-              <View
-                style={[
-                  styles.logoInner,
-                  {
-                    backgroundColor: theme.surface,
-                    borderColor: theme.border,
-                  },
-                ]}
-              >
-                <Ionicons name="pulse" size={42} color={theme.accent} />
-              </View>
-            </RingProgress>
+          {/* Center Minimalist Icon Symbol */}
+          <View style={[styles.logoBadge, { borderColor: theme.border }]}>
+            <Ionicons name="fitness" size={32} color="#FFFFFF" />
           </View>
 
-          <Text style={[styles.brand, { color: theme.textPrimary }]}>
-            Vital<Text style={{ color: theme.accent }}>Pulse</Text>
+          <Text style={[styles.title, { color: theme.textPrimary }]}>
+            Welcome to <Text style={{ color: theme.accent }}>Fit</Text>Genie
           </Text>
-          <Text style={[styles.tagline, { color: theme.textSecondary }]}>
-            Precision daily tracking for biometrics, nutrition, recovery, and
-            posture alignment.
+          <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
+            Your intelligent fitness companion that{'\n'}saves you hours weekly.
           </Text>
-
-          <View style={styles.featurePills}>
-            {['Biometrics', 'Food Scan', 'Posture Check'].map((label) => (
-              <View
-                key={label}
-                style={[
-                  styles.featureChip,
-                  { backgroundColor: theme.surface, borderColor: theme.border },
-                ]}
-              >
-                <Ionicons
-                  name="checkmark-circle"
-                  size={14}
-                  color={theme.accent}
-                />
-                <Text
-                  style={[styles.featureText, { color: theme.textPrimary }]}
-                >
-                  {label}
-                </Text>
-              </View>
-            ))}
-          </View>
         </Animated.View>
 
-        <View style={styles.footer}>
+        {/* Bottom Actions & Legal */}
+        <Animated.View
+          style={[
+            styles.footer,
+            { opacity: fadeAnim, transform: [{ translateY: slideAnim }] },
+          ]}
+        >
+          {/* Solid White Get Started Button */}
           <TouchableOpacity
-            style={[styles.primaryBtn, { backgroundColor: theme.accent }]}
-            activeOpacity={0.86}
-            onPress={() =>
-              navigation.replace('Auth', { initialMode: 'register' })
-            }
+            style={styles.getStartedBtn}
+            activeOpacity={0.88}
+            onPress={handleGetStarted}
           >
-            <Text style={[styles.primaryBtnText, { color: theme.onAccent }]}>
-              Get Started
-            </Text>
-            <Ionicons name="arrow-forward" size={18} color={theme.onAccent} />
+            <Text style={styles.getStartedText}>Get Started</Text>
           </TouchableOpacity>
 
+          {/* Already have an account? Log in */}
           <TouchableOpacity
-            style={[
-              styles.secondaryBtn,
-              { backgroundColor: theme.contrastBg },
-            ]}
-            activeOpacity={0.84}
-            onPress={() => navigation.replace('Auth', { initialMode: 'login' })}
+            style={styles.loginLink}
+            onPress={handleLogin}
+            activeOpacity={0.8}
           >
-            <Text style={[styles.secondaryBtnText, { color: theme.onContrast }]}>
-              Sign In
+            <Text style={[styles.loginText, { color: theme.textSecondary }]}>
+              Already have an account?{' '}
+              <Text style={[styles.loginTextBold, { color: theme.textPrimary }]}>
+                Log in
+              </Text>
             </Text>
           </TouchableOpacity>
-        </View>
+
+          {/* Terms and Privacy policy */}
+          <Text style={[styles.legalText, { color: theme.textMuted }]}>
+            By tapping Get Started, I agree with the{' '}
+            <Text style={styles.legalLink}>Terms of Service</Text> and{' '}
+            <Text style={styles.legalLink}>Privacy Policy</Text>.
+          </Text>
+        </Animated.View>
       </SafeAreaView>
-    </AnimatedThemeBackground>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  haloContainer: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 380,
+    overflow: 'hidden',
+  },
+  haloBeam: {
+    width: '140%',
+    height: 380,
+    alignSelf: 'center',
+    borderBottomLeftRadius: 300,
+    borderBottomRightRadius: 300,
+    transform: [{ scaleX: 1.4 }],
+  },
   safeArea: {
     flex: 1,
-    paddingHorizontal: SPACING.xl,
     justifyContent: 'space-between',
+    paddingHorizontal: SPACING.xl,
     paddingVertical: SPACING.xl,
   },
-  topRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: SPACING.xs,
+  spacer: {
+    height: 40,
   },
-  pill: {
-    flexDirection: 'row',
+  contentBlock: {
     alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: RADIUS.pill,
+    textAlign: 'center',
+    marginTop: 40,
+  },
+  logoBadge: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
     borderWidth: 1,
-  },
-  dot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-  },
-  pillText: {
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 1.1,
-  },
-  centerBlock: {
-    alignItems: 'center',
-  },
-  ringGlow: {
-    padding: 14,
-    borderRadius: 999,
-    marginBottom: SPACING.xl,
-  },
-  logoInner: {
-    width: 92,
-    height: 92,
-    borderRadius: 46,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
+    marginBottom: SPACING.xl,
   },
-  brand: {
-    fontSize: 38,
-    fontWeight: '800',
-    letterSpacing: -1,
+  title: {
+    fontSize: 28,
+    fontWeight: '900',
+    letterSpacing: -0.6,
+    textAlign: 'center',
+    marginBottom: SPACING.sm,
   },
-  tagline: {
+  subtitle: {
     fontSize: 14,
     lineHeight: 21,
     textAlign: 'center',
-    marginTop: SPACING.md,
-    maxWidth: 300,
-  },
-  featurePills: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'center',
-    gap: SPACING.sm,
-    marginTop: SPACING.xl,
-  },
-  featureChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: RADIUS.pill,
-  },
-  featureText: {
-    fontSize: 12,
-    fontWeight: '600',
+    maxWidth: 290,
   },
   footer: {
-    flexDirection: 'row',
-    gap: SPACING.md,
+    width: '100%',
+    alignItems: 'center',
+    gap: SPACING.lg,
+    marginBottom: SPACING.md,
   },
-  primaryBtn: {
-    flex: 1.35,
+  getStartedBtn: {
+    width: '100%',
+    height: 56,
+    backgroundColor: '#FFFFFF',
     borderRadius: RADIUS.pill,
-    paddingVertical: 16,
-    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    shadowColor: '#000',
+    shadowOpacity: 0.25,
+    shadowRadius: 16,
+    elevation: 6,
   },
-  primaryBtnText: {
-    fontSize: 15,
+  getStartedText: {
+    color: '#12100E',
+    fontSize: 16,
+    fontWeight: '800',
+    letterSpacing: -0.3,
+  },
+  loginLink: {
+    paddingVertical: 4,
+  },
+  loginText: {
+    fontSize: 13,
+  },
+  loginTextBold: {
     fontWeight: '800',
   },
-  secondaryBtn: {
-    flex: 1,
-    borderRadius: RADIUS.pill,
-    paddingVertical: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
+  legalText: {
+    fontSize: 11,
+    textAlign: 'center',
+    lineHeight: 16,
+    maxWidth: 310,
   },
-  secondaryBtnText: {
-    fontSize: 15,
-    fontWeight: '700',
+  legalLink: {
+    textDecorationLine: 'underline',
   },
 });

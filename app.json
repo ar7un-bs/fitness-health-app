@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "VitalPulse",
-    "slug": "fitness-health-app",
+    "name": "FitGenie",
+    "slug": "fitgenie",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -10,7 +10,7 @@
     "ios": {
       "supportsTablet": true,
       "infoPlist": {
-        "NSCameraUsageDescription": "VitalPulse uses the camera for Food Scanning and Posture Checking."
+        "NSCameraUsageDescription": "FitGenie uses the camera for Food Scanning and Posture Checking."
       }
     },
     "android": {
@@ -32,7 +32,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Allow VitalPulse to access your camera for Food Scanning and Posture Checking."
+          "cameraPermission": "Allow FitGenie to access your camera for Food Scanning and Posture Checking."
         }
       ]
     ]

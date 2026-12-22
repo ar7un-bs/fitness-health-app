@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  Alert,
   Animated,
+  BackHandler,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -10,6 +12,7 @@ import {
   DarkTheme,
   DefaultTheme,
   NavigationContainer,
+  useNavigationContainerRef,
 } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import {
@@ -83,9 +86,9 @@ function FloatingCapsuleDock({ state, navigation }: BottomTabBarProps) {
   useEffect(() => {
     Animated.spring(selectedTab, {
       toValue: state.index,
-      stiffness: 180,
-      damping: 20,
-      mass: 0.8,
+      stiffness: 110,
+      damping: 24,
+      mass: 0.9,
       useNativeDriver: true,
     }).start();
   }, [selectedTab, state.index]);
@@ -174,7 +177,7 @@ function MainTabsNavigator() {
       detachInactiveScreens={false}
       screenOptions={{
         headerShown: false,
-        animation: 'none',
+        animation: 'fade',
         sceneStyle: { backgroundColor: theme.bg },
       }}
     >
@@ -189,6 +192,41 @@ function MainTabsNavigator() {
 
 export function AppNavigator() {
   const { theme, themeMode } = useAppContext();
+  const navigationRef = useNavigationContainerRef();
+
+  useEffect(() => {
+    const onBackPress = () => {
+      if (!navigationRef.isReady()) {
+        return false;
+      }
+
+      if (navigationRef.canGoBack()) {
+        navigationRef.goBack();
+        return true;
+      }
+
+      Alert.alert(
+        'Exit App',
+        'Are you sure you want to exit the app?',
+        [
+          { text: 'Cancel', style: 'cancel', onPress: () => {} },
+          {
+            text: 'Exit',
+            style: 'destructive',
+            onPress: () => BackHandler.exitApp(),
+          },
+        ],
+        { cancelable: true }
+      );
+      return true;
+    };
+
+    const subscription = BackHandler.addEventListener(
+      'hardwareBackPress',
+      onBackPress
+    );
+    return () => subscription.remove();
+  }, [navigationRef]);
 
   const baseTheme = themeMode === 'dark' ? DarkTheme : DefaultTheme;
   const navTheme = {
@@ -205,12 +243,13 @@ export function AppNavigator() {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <NavigationContainer theme={navTheme}>
+      <NavigationContainer ref={navigationRef} theme={navTheme}>
         <Stack.Navigator
           initialRouteName="Splash"
           screenOptions={{
             headerShown: false,
-            animation: 'none',
+            animation: 'fade',
+            animationDuration: 300,
             contentStyle: { backgroundColor: theme.bg },
           }}
         >

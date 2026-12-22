@@ -44,6 +44,9 @@ export function AnimatedThemeBackground({
           ]}
           style={StyleSheet.absoluteFill}
         />
+        {/* Electric Yellow Atmospheric Glow Orbs */}
+        <View style={styles.topGlowOrb} />
+        <View style={styles.centerGlowOrb} />
       </Animated.View>
 
       {children}
@@ -54,5 +57,23 @@ export function AnimatedThemeBackground({
 const styles = StyleSheet.create({
   root: {
     flex: 1,
+  },
+  topGlowOrb: {
+    position: 'absolute',
+    top: -100,
+    right: -80,
+    width: 320,
+    height: 320,
+    borderRadius: 160,
+    backgroundColor: 'rgba(255, 234, 0, 0.12)',
+  },
+  centerGlowOrb: {
+    position: 'absolute',
+    top: '35%',
+    left: -100,
+    width: 300,
+    height: 300,
+    borderRadius: 150,
+    backgroundColor: 'rgba(250, 204, 21, 0.09)',
   },
 });
