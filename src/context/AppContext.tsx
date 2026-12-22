@@ -4,7 +4,6 @@ import {
   Easing,
   LayoutAnimation,
   Platform,
-  UIManager,
   useColorScheme,
 } from 'react-native';
 import {
@@ -25,13 +24,6 @@ import {
   ScannedFoodPreset,
   UserProfile,
 } from '../types/health';
-
-if (
-  Platform.OS === 'android' &&
-  UIManager.setLayoutAnimationEnabledExperimental
-) {
-  UIManager.setLayoutAnimationEnabledExperimental(true);
-}
 
 interface AppContextValue {
   themeMode: ThemeMode;
