@@ -1,6 +1,7 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useCallback, useRef } from 'react';
 import {
   Animated,
+  Easing,
   ScrollView,
   StyleSheet,
   Text,
@@ -8,6 +9,7 @@ import {
   View,
   ViewStyle,
 } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import {
   SafeAreaView,
   useSafeAreaInsets,
@@ -45,23 +47,29 @@ export function ScreenContainer({
   const { theme } = useAppContext();
   const insets = useSafeAreaInsets();
   const dockClearance = Math.max(insets.bottom, 12) + 94;
-  const contentFade = useRef(new Animated.Value(0.86)).current;
-  const contentShift = useRef(new Animated.Value(6)).current;
+  const contentFade = useRef(new Animated.Value(0.45)).current;
+  const contentShift = useRef(new Animated.Value(8)).current;
 
-  useEffect(() => {
-    Animated.parallel([
-      Animated.timing(contentFade, {
-        toValue: 1,
-        duration: 180,
-        useNativeDriver: true,
-      }),
-      Animated.timing(contentShift, {
-        toValue: 0,
-        duration: 180,
-        useNativeDriver: true,
-      }),
-    ]).start();
-  }, [contentFade, contentShift]);
+  useFocusEffect(
+    useCallback(() => {
+      contentFade.setValue(0.45);
+      contentShift.setValue(8);
+      Animated.parallel([
+        Animated.timing(contentFade, {
+          toValue: 1,
+          duration: 210,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true,
+        }),
+        Animated.timing(contentShift, {
+          toValue: 0,
+          duration: 210,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true,
+        }),
+      ]).start();
+    }, [contentFade, contentShift])
+  );
 
   const header =
     title || onBack || rightElement || showThemeToggle ? (

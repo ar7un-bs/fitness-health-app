@@ -1,6 +1,17 @@
-import React, { useMemo } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { CompositeNavigationProp, useNavigation } from '@react-navigation/native';
+import React, { useCallback, useMemo, useRef } from 'react';
+import {
+  Animated,
+  Easing,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import {
+  CompositeNavigationProp,
+  useFocusEffect,
+  useNavigation,
+} from '@react-navigation/native';
 import { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
@@ -29,7 +40,71 @@ export function DashboardScreen() {
     activeCaloriesBurned,
     waterMl,
     meals,
+    exercises,
   } = useAppContext();
+
+  const heroAnim = useRef(new Animated.Value(0)).current;
+  const row1Anim = useRef(new Animated.Value(0)).current;
+  const row2Anim = useRef(new Animated.Value(0)).current;
+
+  useFocusEffect(
+    useCallback(() => {
+      heroAnim.setValue(0);
+      row1Anim.setValue(0);
+      row2Anim.setValue(0);
+
+      Animated.stagger(65, [
+        Animated.timing(heroAnim, {
+          toValue: 1,
+          duration: 320,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true,
+        }),
+        Animated.timing(row1Anim, {
+          toValue: 1,
+          duration: 280,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true,
+        }),
+        Animated.timing(row2Anim, {
+          toValue: 1,
+          duration: 280,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true,
+        }),
+      ]).start();
+    }, [heroAnim, row1Anim, row2Anim])
+  );
+
+  const heroStyle = {
+    opacity: heroAnim,
+    transform: [
+      {
+        translateY: heroAnim.interpolate({
+          inputRange: [0, 1],
+          outputRange: [16, 0],
+        }),
+      },
+      {
+        scale: heroAnim.interpolate({
+          inputRange: [0, 1],
+          outputRange: [0.96, 1],
+        }),
+      },
+    ],
+  };
+
+  const makeRowStyle = (anim: Animated.Value) => ({
+    opacity: anim,
+    transform: [
+      {
+        translateY: anim.interpolate({
+          inputRange: [0, 1],
+          outputRange: [14, 0],
+        }),
+      },
+    ],
+  });
 
   const nutritionCalories = useMemo(
     () =>
@@ -37,6 +112,11 @@ export function DashboardScreen() {
         .filter((m) => m.completed)
         .reduce((sum, m) => sum + m.calories, 0),
     [meals]
+  );
+
+  const completedWorkouts = useMemo(
+    () => exercises.filter((e) => e.completed).length,
+    [exercises]
   );
 
   const stepPct = Math.min(
@@ -76,11 +156,12 @@ export function DashboardScreen() {
         <ThemeToggleButton />
       </View>
 
-      {/* Main Steps & Energy Card */}
-      <View
+      {/* Main Steps & Energy Card with Staggered Entrance */}
+      <Animated.View
         style={[
           styles.heroCard,
           { backgroundColor: theme.surface, borderColor: theme.border },
+          heroStyle,
         ]}
       >
         <View style={styles.heroTopRow}>
@@ -138,9 +219,9 @@ export function DashboardScreen() {
             </Text>
           </TouchableOpacity>
         </View>
-      </View>
+      </Animated.View>
 
-      {/* Clean 2x2 Summary Grid */}
+      {/* Clean 2x2 Summary Grid (Heart Rate removed) */}
       <View style={styles.sectionHeader}>
         <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
           Today&apos;s Summary
@@ -160,13 +241,13 @@ export function DashboardScreen() {
         </TouchableOpacity>
       </View>
 
-      <View style={styles.gridRow}>
+      <Animated.View style={[styles.gridRow, makeRowStyle(row1Anim)]}>
         <MetricCard
-          title="Heart Rate"
-          value="72"
-          unit="bpm"
-          icon="heart-outline"
-          onPress={() => navigation.navigate('HealthMetrics')}
+          title="Workouts"
+          value={`${completedWorkouts}/${exercises.length}`}
+          unit="done"
+          icon="barbell-outline"
+          onPress={() => navigation.navigate('WorkoutPlan')}
         />
         <MetricCard
           title="Calories"
@@ -175,9 +256,9 @@ export function DashboardScreen() {
           icon="nutrition-outline"
           onPress={() => navigation.navigate('DietPlan')}
         />
-      </View>
+      </Animated.View>
 
-      <View style={styles.gridRow}>
+      <Animated.View style={[styles.gridRow, makeRowStyle(row2Anim)]}>
         <MetricCard
           title="Water"
           value={(waterMl / 1000).toFixed(1)}
@@ -193,7 +274,7 @@ export function DashboardScreen() {
           featured
           onPress={() => navigation.navigate('PostureChecker')}
         />
-      </View>
+      </Animated.View>
     </ScreenContainer>
   );
 }
