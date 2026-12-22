@@ -124,7 +124,7 @@ export function AuthScreen({ navigation, route }: Props) {
               <TextInput
                 value={email}
                 onChangeText={setEmail}
-                placeholder="you@example.com"
+                placeholder="Enter your email"
                 placeholderTextColor={theme.textMuted}
                 keyboardType="email-address"
                 autoCapitalize="none"
@@ -151,7 +151,7 @@ export function AuthScreen({ navigation, route }: Props) {
               <TextInput
                 value={password}
                 onChangeText={setPassword}
-                placeholder="••••••••"
+                placeholder="Enter your password"
                 placeholderTextColor={theme.textMuted}
                 secureTextEntry={!showPassword}
                 style={[styles.input, { color: theme.textPrimary }]}

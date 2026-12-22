@@ -171,14 +171,11 @@ function MainTabsNavigator() {
   return (
     <Tab.Navigator
       tabBar={(props) => <FloatingCapsuleDock {...props} />}
+      detachInactiveScreens={false}
       screenOptions={{
         headerShown: false,
-        animation: 'fade',
+        animation: 'none',
         sceneStyle: { backgroundColor: theme.bg },
-        transitionSpec: {
-          animation: 'timing',
-          config: { duration: 140 },
-        },
       }}
     >
       <Tab.Screen name="Dashboard" component={DashboardScreen} />
@@ -213,8 +210,7 @@ export function AppNavigator() {
           initialRouteName="Splash"
           screenOptions={{
             headerShown: false,
-            animation: 'fade',
-            animationDuration: 150,
+            animation: 'none',
             contentStyle: { backgroundColor: theme.bg },
           }}
         >

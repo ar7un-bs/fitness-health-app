@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
   StyleSheet,
@@ -120,7 +120,7 @@ export function ProfileSetupScreen({ navigation, route }: Props) {
     profile.activityLevel
   );
 
-  // Spring scale values for animated Goal cards
+  // Spring scale values for animated Goal & Activity cards
   const goalScales = useRef<Record<FitnessGoal, Animated.Value>>({
     'Lose Weight': new Animated.Value(1),
     'Build Muscle': new Animated.Value(1),
@@ -128,10 +128,55 @@ export function ProfileSetupScreen({ navigation, route }: Props) {
     'Posture & Mobility': new Animated.Value(1),
   }).current;
 
+  const activityScales = useRef<Record<ActivityLevel, Animated.Value>>({
+    Sedentary: new Animated.Value(1),
+    Moderate: new Animated.Value(1),
+    Active: new Animated.Value(1),
+    Athlete: new Animated.Value(1),
+  }).current;
+
+  // Animated progress segments along the top line
+  const segmentAnims = useRef(
+    Array.from({ length: TOTAL_STEPS }, (_, idx) => new Animated.Value(idx === 0 ? 1 : 0))
+  ).current;
+
+  const stageFade = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    Animated.parallel(
+      segmentAnims.map((anim, idx) =>
+        Animated.timing(anim, {
+          toValue: idx <= step ? 1 : 0,
+          duration: 260,
+          useNativeDriver: false,
+        })
+      )
+    ).start();
+
+    stageFade.setValue(0.6);
+    Animated.timing(stageFade, {
+      toValue: 1,
+      duration: 200,
+      useNativeDriver: true,
+    }).start();
+  }, [step, segmentAnims, stageFade]);
+
   const handleSelectGoal = (nextGoal: FitnessGoal) => {
     setGoal(nextGoal);
     const anim = goalScales[nextGoal];
     anim.setValue(0.93);
+    Animated.spring(anim, {
+      toValue: 1,
+      friction: 4,
+      tension: 140,
+      useNativeDriver: true,
+    }).start();
+  };
+
+  const handleSelectActivity = (nextActivity: ActivityLevel) => {
+    setActivityLevel(nextActivity);
+    const anim = activityScales[nextActivity];
+    anim.setValue(0.94);
     Animated.spring(anim, {
       toValue: 1,
       friction: 4,
@@ -276,19 +321,28 @@ export function ProfileSetupScreen({ navigation, route }: Props) {
 
           <View style={styles.progressTrackRow}>
             {Array.from({ length: TOTAL_STEPS }).map((_, idx) => {
-              const filled = idx <= step;
+              const fillWidth = segmentAnims[idx].interpolate({
+                inputRange: [0, 1],
+                outputRange: ['0%', '100%'],
+              });
               return (
                 <View
                   key={`step-${idx}`}
                   style={[
-                    styles.progressSegment,
-                    {
-                      backgroundColor: filled
-                        ? theme.accent
-                        : theme.surfaceAlt,
-                    },
+                    styles.progressSegmentTrack,
+                    { backgroundColor: theme.surfaceAlt },
                   ]}
-                />
+                >
+                  <Animated.View
+                    style={[
+                      styles.progressSegmentFill,
+                      {
+                        backgroundColor: theme.accent,
+                        width: fillWidth,
+                      },
+                    ]}
+                  />
+                </View>
               );
             })}
           </View>
@@ -312,7 +366,7 @@ export function ProfileSetupScreen({ navigation, route }: Props) {
         </View>
 
         {/* Step Stage */}
-        <View style={styles.stageCenter}>
+        <Animated.View style={[styles.stageCenter, { opacity: stageFade }]}>
           {step === 0 ? (
             <View style={styles.sexList}>
               {SEX_OPTIONS.map((opt) => {
@@ -569,71 +623,77 @@ export function ProfileSetupScreen({ navigation, route }: Props) {
               {ACTIVITY_OPTIONS.map((opt) => {
                 const active = activityLevel === opt.value;
                 return (
-                  <TouchableOpacity
+                  <Animated.View
                     key={opt.value}
-                    activeOpacity={0.85}
-                    onPress={() => setActivityLevel(opt.value)}
-                    style={[
-                      styles.activityCard,
-                      {
-                        backgroundColor: active
-                          ? theme.accent
-                          : theme.surface,
-                        borderColor: active ? theme.accent : theme.border,
-                      },
-                    ]}
+                    style={{
+                      transform: [{ scale: activityScales[opt.value] }],
+                    }}
                   >
-                    <View
+                    <TouchableOpacity
+                      activeOpacity={0.85}
+                      onPress={() => handleSelectActivity(opt.value)}
                       style={[
-                        styles.activityIconCircle,
+                        styles.activityCard,
                         {
                           backgroundColor: active
-                            ? theme.onAccent
-                            : theme.surfaceAlt,
+                            ? theme.accent
+                            : theme.surface,
+                          borderColor: active ? theme.accent : theme.border,
                         },
                       ]}
                     >
+                      <View
+                        style={[
+                          styles.activityIconCircle,
+                          {
+                            backgroundColor: active
+                              ? theme.onAccent
+                              : theme.surfaceAlt,
+                          },
+                        ]}
+                      >
+                        <Ionicons
+                          name={opt.icon}
+                          size={19}
+                          color={active ? theme.accent : theme.textPrimary}
+                        />
+                      </View>
+                      <View style={styles.activityTextCol}>
+                        <Text
+                          style={[
+                            styles.activityTitle,
+                            {
+                              color: active ? theme.onAccent : theme.textPrimary,
+                            },
+                          ]}
+                        >
+                          {opt.value}
+                        </Text>
+                        <Text
+                          style={[
+                            styles.activityDesc,
+                            {
+                              color: active
+                                ? 'rgba(18, 21, 16, 0.76)'
+                                : theme.textSecondary,
+                            },
+                          ]}
+                        >
+                          {opt.description}
+                        </Text>
+                      </View>
                       <Ionicons
-                        name={opt.icon}
-                        size={19}
-                        color={active ? theme.accent : theme.textPrimary}
+                        name={active ? 'checkmark-circle' : 'ellipse-outline'}
+                        size={21}
+                        color={active ? theme.onAccent : theme.textMuted}
                       />
-                    </View>
-                    <View style={styles.activityTextCol}>
-                      <Text
-                        style={[
-                          styles.activityTitle,
-                          {
-                            color: active ? theme.onAccent : theme.textPrimary,
-                          },
-                        ]}
-                      >
-                        {opt.value}
-                      </Text>
-                      <Text
-                        style={[
-                          styles.activityDesc,
-                          {
-                            color: active
-                              ? 'rgba(18, 21, 16, 0.76)'
-                              : theme.textSecondary,
-                          },
-                        ]}
-                      >
-                        {opt.description}
-                      </Text>
-                    </View>
-                    <Ionicons
-                      name={active ? 'checkmark-circle' : 'ellipse-outline'}
-                      size={21}
-                      color={active ? theme.onAccent : theme.textMuted}
-                    />
-                  </TouchableOpacity>
+                    </TouchableOpacity>
+                  </Animated.View>
                 );
               })}
             </View>
           ) : null}
-        </View>
+        </Animated.View>
 
         {/* Footer */}
         <View style={styles.footer}>
@@ -687,9 +747,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 5,
   },
-  progressSegment: {
+  progressSegmentTrack: {
     flex: 1,
     height: 4,
+    borderRadius: 2,
+    overflow: 'hidden',
+  },
+  progressSegmentFill: {
+    height: '100%',
     borderRadius: 2,
   },
   questionHeader: {

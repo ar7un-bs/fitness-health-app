@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import {
+  Animated,
   ScrollView,
   StyleSheet,
   Text,
@@ -44,6 +45,23 @@ export function ScreenContainer({
   const { theme } = useAppContext();
   const insets = useSafeAreaInsets();
   const dockClearance = Math.max(insets.bottom, 12) + 94;
+  const contentFade = useRef(new Animated.Value(0.86)).current;
+  const contentShift = useRef(new Animated.Value(6)).current;
+
+  useEffect(() => {
+    Animated.parallel([
+      Animated.timing(contentFade, {
+        toValue: 1,
+        duration: 180,
+        useNativeDriver: true,
+      }),
+      Animated.timing(contentShift, {
+        toValue: 0,
+        duration: 180,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, [contentFade, contentShift]);
 
   const header =
     title || onBack || rightElement || showThemeToggle ? (
@@ -100,30 +118,40 @@ export function ScreenContainer({
   return (
     <AnimatedThemeBackground>
       <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
-        {header}
-        {scrollable ? (
-          <ScrollView
-            style={styles.scroll}
-            contentContainerStyle={[
-              styles.scrollContent,
-              { paddingBottom: hasFloatingDock ? dockClearance : 32 },
-              contentStyle,
-            ]}
-            showsVerticalScrollIndicator={false}
-          >
-            {children}
-          </ScrollView>
-        ) : (
-          <View
-            style={[
-              styles.flexContent,
-              { paddingBottom: hasFloatingDock ? dockClearance : 16 },
-              contentStyle,
-            ]}
-          >
-            {children}
-          </View>
-        )}
+        <Animated.View
+          style={[
+            styles.safeArea,
+            {
+              opacity: contentFade,
+              transform: [{ translateY: contentShift }],
+            },
+          ]}
+        >
+          {header}
+          {scrollable ? (
+            <ScrollView
+              style={styles.scroll}
+              contentContainerStyle={[
+                styles.scrollContent,
+                { paddingBottom: hasFloatingDock ? dockClearance : 32 },
+                contentStyle,
+              ]}
+              showsVerticalScrollIndicator={false}
+            >
+              {children}
+            </ScrollView>
+          ) : (
+            <View
+              style={[
+                styles.flexContent,
+                { paddingBottom: hasFloatingDock ? dockClearance : 16 },
+                contentStyle,
+              ]}
+            >
+              {children}
+            </View>
+          )}
+        </Animated.View>
 
         {hasFloatingDock ? (
           <LinearGradient

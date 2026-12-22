@@ -9,18 +9,29 @@ export function AnimatedThemeBackground({
 }: {
   children: React.ReactNode;
 }) {
-  const { themeAnim } = useAppContext();
+  const { theme, themeAnim } = useAppContext();
+
+  const lightOpacity = themeAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [1, 0],
+  });
 
   return (
-    <View style={styles.root}>
-      <LinearGradient
-        colors={[
-          LIGHT_THEME.bgGradientTop,
-          LIGHT_THEME.bg,
-          LIGHT_THEME.bgGradientBottom,
-        ]}
-        style={StyleSheet.absoluteFill}
-      />
+    <View style={[styles.root, { backgroundColor: theme.bg }]}>
+      <Animated.View
+        pointerEvents="none"
+        style={[StyleSheet.absoluteFill, { opacity: lightOpacity }]}
+      >
+        <LinearGradient
+          colors={[
+            LIGHT_THEME.bgGradientTop,
+            LIGHT_THEME.bg,
+            LIGHT_THEME.bgGradientBottom,
+          ]}
+          style={StyleSheet.absoluteFill}
+        />
+      </Animated.View>
+
       <Animated.View
         pointerEvents="none"
         style={[StyleSheet.absoluteFill, { opacity: themeAnim }]}
@@ -34,6 +45,7 @@ export function AnimatedThemeBackground({
           style={StyleSheet.absoluteFill}
         />
       </Animated.View>
+
       {children}
     </View>
   );

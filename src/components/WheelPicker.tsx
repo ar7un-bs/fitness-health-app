@@ -81,10 +81,13 @@ export function WheelPicker<T extends string | number>({
   );
 
   const [highlightIndex, setHighlightIndex] = useState(selectedIndex);
-  const internalCommitRef = useRef<T | null>(null);
+  const lastCommittedValueRef = useRef<T>(value);
+  const isDraggingRef = useRef(false);
   const isMomentumRef = useRef(false);
-  const hasLaidOutRef = useRef(false);
+  const isTapAnimatingRef = useRef(false);
+  const hasInitializedScrollRef = useRef(false);
   const settleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const tapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const snapOffsets = useMemo(
     () => options.map((_, i) => i * WHEEL_ITEM_HEIGHT),
@@ -96,70 +99,72 @@ export function WheelPicker<T extends string | number>({
     [options.length]
   );
 
+  const scrollToIndexImmediate = useCallback((idx: number) => {
+    scrollRef.current?.scrollTo({
+      y: idx * WHEEL_ITEM_HEIGHT,
+      animated: false,
+    });
+  }, []);
+
+  // Only reposition when `value` changes externally (e.g. unit conversion)
   useEffect(() => {
-    if (internalCommitRef.current === value) {
-      internalCommitRef.current = null;
+    if (lastCommittedValueRef.current === value) {
       return;
     }
+    lastCommittedValueRef.current = value;
     setHighlightIndex(selectedIndex);
-    if (hasLaidOutRef.current) {
-      scrollRef.current?.scrollTo({
-        y: selectedIndex * WHEEL_ITEM_HEIGHT,
-        animated: false,
-      });
+    if (hasInitializedScrollRef.current) {
+      scrollToIndexImmediate(selectedIndex);
     }
-  }, [selectedIndex, options.length, value]);
+  }, [selectedIndex, value, scrollToIndexImmediate]);
 
   useEffect(() => {
     return () => {
       if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
+      if (tapTimerRef.current) clearTimeout(tapTimerRef.current);
     };
   }, []);
 
-  const handleLayout = useCallback(() => {
-    if (!hasLaidOutRef.current) {
-      hasLaidOutRef.current = true;
-      scrollRef.current?.scrollTo({
-        y: selectedIndex * WHEEL_ITEM_HEIGHT,
-        animated: false,
-      });
+  const syncInitialPosition = useCallback(() => {
+    if (!hasInitializedScrollRef.current) {
+      hasInitializedScrollRef.current = true;
+      scrollToIndexImmediate(selectedIndex);
     }
-  }, [selectedIndex]);
+  }, [selectedIndex, scrollToIndexImmediate]);
 
-  const commitIndex = useCallback(
-    (rawOffsetY: number, snapIfNeeded: boolean) => {
+  const commitSettledOffset = useCallback(
+    (rawOffsetY: number) => {
       const idx = clampIndex(Math.round(rawOffsetY / WHEEL_ITEM_HEIGHT));
       const targetY = idx * WHEEL_ITEM_HEIGHT;
-      if (snapIfNeeded && Math.abs(rawOffsetY - targetY) > 1) {
+      if (Math.abs(rawOffsetY - targetY) > 1) {
         scrollRef.current?.scrollTo({ y: targetY, animated: true });
       }
-      setHighlightIndex((prev) => (prev === idx ? prev : idx));
+      setHighlightIndex(idx);
       const chosen = options[idx];
-      if (chosen && chosen.value !== value) {
-        internalCommitRef.current = chosen.value;
+      if (chosen && chosen.value !== lastCommittedValueRef.current) {
+        lastCommittedValueRef.current = chosen.value;
         onChange(chosen.value);
       }
     },
-    [clampIndex, onChange, options, value]
+    [clampIndex, onChange, options]
   );
 
   const handleScroll = useCallback(
     (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+      if (isTapAnimatingRef.current) return;
       const offsetY = e.nativeEvent.contentOffset.y;
       const idx = clampIndex(Math.round(offsetY / WHEEL_ITEM_HEIGHT));
       setHighlightIndex((prev) => (prev === idx ? prev : idx));
-      const chosen = options[idx];
-      if (chosen && chosen.value !== value) {
-        internalCommitRef.current = chosen.value;
-        onChange(chosen.value);
-      }
     },
-    [clampIndex, onChange, options, value]
+    [clampIndex]
   );
 
   const handleScrollBeginDrag = useCallback(() => {
+    isDraggingRef.current = true;
     isMomentumRef.current = false;
+    isTapAnimatingRef.current = false;
     if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
+    if (tapTimerRef.current) clearTimeout(tapTimerRef.current);
   }, []);
 
   const handleMomentumBegin = useCallback(() => {
@@ -169,23 +174,25 @@ export function WheelPicker<T extends string | number>({
 
   const handleMomentumEnd = useCallback(
     (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+      isDraggingRef.current = false;
       isMomentumRef.current = false;
-      commitIndex(e.nativeEvent.contentOffset.y, true);
+      commitSettledOffset(e.nativeEvent.contentOffset.y);
     },
-    [commitIndex]
+    [commitSettledOffset]
   );
 
   const handleScrollEndDrag = useCallback(
     (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+      isDraggingRef.current = false;
       const offsetY = e.nativeEvent.contentOffset.y;
       if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
       settleTimerRef.current = setTimeout(() => {
-        if (!isMomentumRef.current) {
-          commitIndex(offsetY, true);
+        if (!isMomentumRef.current && !isDraggingRef.current) {
+          commitSettledOffset(offsetY);
         }
-      }, 90);
+      }, 95);
     },
-    [commitIndex]
+    [commitSettledOffset]
   );
 
   const handleTapItem = useCallback(
@@ -194,18 +201,28 @@ export function WheelPicker<T extends string | number>({
       const chosen = options[clamped];
       if (!chosen) return;
       if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
+      if (tapTimerRef.current) clearTimeout(tapTimerRef.current);
+
       isMomentumRef.current = false;
+      isDraggingRef.current = false;
+      isTapAnimatingRef.current = true;
       setHighlightIndex(clamped);
+
       scrollRef.current?.scrollTo({
         y: clamped * WHEEL_ITEM_HEIGHT,
         animated: true,
       });
-      if (chosen.value !== value) {
-        internalCommitRef.current = chosen.value;
+
+      if (chosen.value !== lastCommittedValueRef.current) {
+        lastCommittedValueRef.current = chosen.value;
         onChange(chosen.value);
       }
+
+      tapTimerRef.current = setTimeout(() => {
+        isTapAnimatingRef.current = false;
+      }, 320);
     },
-    [clampIndex, onChange, options, value]
+    [clampIndex, onChange, options]
   );
 
   return (
@@ -217,7 +234,8 @@ export function WheelPicker<T extends string | number>({
     >
       <ScrollView
         ref={scrollRef}
-        onLayout={handleLayout}
+        onLayout={syncInitialPosition}
+        onContentSizeChange={syncInitialPosition}
         showsVerticalScrollIndicator={false}
         snapToOffsets={snapOffsets}
         decelerationRate="fast"
