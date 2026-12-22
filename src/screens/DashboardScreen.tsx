@@ -9,6 +9,7 @@ import { RADIUS, SPACING } from '../theme/colors';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { MiniBarChart } from '../components/MiniBarChart';
 import { MetricCard } from '../components/MetricCard';
+import { ThemeToggleButton } from '../components/ThemeToggleButton';
 import { useAppContext } from '../context/AppContext';
 
 type DashboardNavProp = CompositeNavigationProp<
@@ -23,8 +24,6 @@ export function DashboardScreen() {
   const navigation = useNavigation<DashboardNavProp>();
   const {
     theme,
-    themeMode,
-    toggleTheme,
     profile,
     stepsToday,
     activeCaloriesBurned,
@@ -74,24 +73,7 @@ export function DashboardScreen() {
           </View>
         </TouchableOpacity>
 
-        <TouchableOpacity
-          style={[
-            styles.circleAction,
-            {
-              backgroundColor: theme.surface,
-              borderWidth: 1,
-              borderColor: theme.border,
-            },
-          ]}
-          onPress={toggleTheme}
-          accessibilityLabel="Toggle dark or light mode"
-        >
-          <Ionicons
-            name={themeMode === 'dark' ? 'sunny-outline' : 'moon-outline'}
-            size={18}
-            color={theme.textPrimary}
-          />
-        </TouchableOpacity>
+        <ThemeToggleButton />
       </View>
 
       {/* Main Steps & Energy Card */}
@@ -247,13 +229,6 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: '800',
     letterSpacing: -0.3,
-  },
-  circleAction: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   heroCard: {
     borderRadius: RADIUS.xl,

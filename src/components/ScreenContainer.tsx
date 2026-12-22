@@ -15,6 +15,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { RADIUS, SPACING } from '../theme/colors';
 import { useAppContext } from '../context/AppContext';
+import { AnimatedThemeBackground } from './AnimatedThemeBackground';
+import { ThemeToggleButton } from './ThemeToggleButton';
 
 interface ScreenContainerProps {
   children: React.ReactNode;
@@ -39,7 +41,7 @@ export function ScreenContainer({
   scrollable = true,
   contentStyle,
 }: ScreenContainerProps) {
-  const { theme, themeMode, toggleTheme } = useAppContext();
+  const { theme } = useAppContext();
   const insets = useSafeAreaInsets();
   const dockClearance = Math.max(insets.bottom, 12) + 94;
 
@@ -89,37 +91,14 @@ export function ScreenContainer({
         </View>
 
         <View style={styles.headerRight}>
-          {showThemeToggle ? (
-            <TouchableOpacity
-              onPress={toggleTheme}
-              style={[
-                styles.circleBtn,
-                {
-                  backgroundColor: theme.surface,
-                  borderWidth: 1,
-                  borderColor: theme.border,
-                },
-              ]}
-              activeOpacity={0.8}
-              accessibilityLabel="Toggle dark or light mode"
-            >
-              <Ionicons
-                name={themeMode === 'dark' ? 'sunny-outline' : 'moon-outline'}
-                size={17}
-                color={theme.textPrimary}
-              />
-            </TouchableOpacity>
-          ) : null}
+          {showThemeToggle ? <ThemeToggleButton style={styles.circleBtn} /> : null}
           {rightElement}
         </View>
       </View>
     ) : null;
 
   return (
-    <LinearGradient
-      colors={[theme.bgGradientTop, theme.bg, theme.bgGradientBottom]}
-      style={styles.gradient}
-    >
+    <AnimatedThemeBackground>
       <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
         {header}
         {scrollable ? (
@@ -157,12 +136,11 @@ export function ScreenContainer({
           />
         ) : null}
       </SafeAreaView>
-    </LinearGradient>
+    </AnimatedThemeBackground>
   );
 }
 
 const styles = StyleSheet.create({
-  gradient: { flex: 1 },
   safeArea: { flex: 1 },
   header: {
     flexDirection: 'row',

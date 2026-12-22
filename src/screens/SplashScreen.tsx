@@ -6,19 +6,20 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { RootStackParamList } from '../types/navigation';
 import { RADIUS, SPACING } from '../theme/colors';
 import { RingProgress } from '../components/RingProgress';
+import { AnimatedThemeBackground } from '../components/AnimatedThemeBackground';
+import { ThemeToggleButton } from '../components/ThemeToggleButton';
 import { useAppContext } from '../context/AppContext';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Splash'>;
 
 export function SplashScreen({ navigation }: Props) {
-  const { theme, themeMode, toggleTheme } = useAppContext();
+  const { theme } = useAppContext();
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const scaleAnim = useRef(new Animated.Value(0.92)).current;
 
@@ -38,10 +39,7 @@ export function SplashScreen({ navigation }: Props) {
   }, [fadeAnim, scaleAnim]);
 
   return (
-    <LinearGradient
-      colors={[theme.bgGradientTop, theme.bg, theme.bgGradientBottom]}
-      style={styles.container}
-    >
+    <AnimatedThemeBackground>
       <SafeAreaView style={styles.safeArea}>
         <View style={styles.topRow}>
           <View
@@ -56,20 +54,7 @@ export function SplashScreen({ navigation }: Props) {
             </Text>
           </View>
 
-          <TouchableOpacity
-            onPress={toggleTheme}
-            style={[
-              styles.themeBtn,
-              { backgroundColor: theme.surface, borderColor: theme.border },
-            ]}
-            accessibilityLabel="Toggle theme"
-          >
-            <Ionicons
-              name={themeMode === 'dark' ? 'sunny-outline' : 'moon-outline'}
-              size={18}
-              color={theme.textPrimary}
-            />
-          </TouchableOpacity>
+          <ThemeToggleButton />
         </View>
 
         <Animated.View
@@ -162,12 +147,11 @@ export function SplashScreen({ navigation }: Props) {
           </TouchableOpacity>
         </View>
       </SafeAreaView>
-    </LinearGradient>
+    </AnimatedThemeBackground>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
   safeArea: {
     flex: 1,
     paddingHorizontal: SPACING.xl,
@@ -198,14 +182,6 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '700',
     letterSpacing: 1.1,
-  },
-  themeBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   centerBlock: {
     alignItems: 'center',

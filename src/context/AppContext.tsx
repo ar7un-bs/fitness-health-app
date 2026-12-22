@@ -1,5 +1,12 @@
-import React, { createContext, useContext, useMemo, useState } from 'react';
-import { useColorScheme } from 'react-native';
+import React, { createContext, useContext, useMemo, useRef, useState } from 'react';
+import {
+  Animated,
+  Easing,
+  LayoutAnimation,
+  Platform,
+  UIManager,
+  useColorScheme,
+} from 'react-native';
 import {
   DEFAULT_USER_PROFILE,
   INITIAL_EXERCISES,
@@ -19,9 +26,17 @@ import {
   UserProfile,
 } from '../types/health';
 
+if (
+  Platform.OS === 'android' &&
+  UIManager.setLayoutAnimationEnabledExperimental
+) {
+  UIManager.setLayoutAnimationEnabledExperimental(true);
+}
+
 interface AppContextValue {
   themeMode: ThemeMode;
   theme: ThemePalette;
+  themeAnim: Animated.Value;
   toggleTheme: () => void;
   setThemeMode: (mode: ThemeMode) => void;
   isAuthenticated: boolean;
@@ -58,9 +73,12 @@ function formatNowTime(): string {
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const systemScheme = useColorScheme();
-  const [themeMode, setThemeMode] = useState<ThemeMode>(
-    systemScheme === 'light' ? 'light' : 'dark'
-  );
+  const initialMode: ThemeMode = systemScheme === 'light' ? 'light' : 'dark';
+  const [themeMode, setThemeModeState] = useState<ThemeMode>(initialMode);
+  const themeAnim = useRef(
+    new Animated.Value(initialMode === 'dark' ? 1 : 0)
+  ).current;
+
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [profile, setProfile] = useState<UserProfile>(DEFAULT_USER_PROFILE);
   const [stepsToday] = useState(8420);
@@ -76,8 +94,25 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const theme = themeMode === 'dark' ? DARK_THEME : LIGHT_THEME;
 
+  const setThemeMode = (nextMode: ThemeMode) => {
+    if (nextMode === themeMode) return;
+    if (Platform.OS !== 'web') {
+      LayoutAnimation.configureNext({
+        duration: 280,
+        update: { type: LayoutAnimation.Types.easeInEaseOut },
+      });
+    }
+    setThemeModeState(nextMode);
+    Animated.timing(themeAnim, {
+      toValue: nextMode === 'dark' ? 1 : 0,
+      duration: 380,
+      easing: Easing.inOut(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  };
+
   const toggleTheme = () => {
-    setThemeMode((prev) => (prev === 'dark' ? 'light' : 'dark'));
+    setThemeMode(themeMode === 'dark' ? 'light' : 'dark');
   };
 
   const activeCaloriesBurned = useMemo(() => {
@@ -163,6 +198,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     () => ({
       themeMode,
       theme,
+      themeAnim,
       toggleTheme,
       setThemeMode,
       isAuthenticated,
@@ -185,6 +221,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [
       themeMode,
       theme,
+      themeAnim,
       isAuthenticated,
       profile,
       stepsToday,

@@ -7,7 +7,6 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { RootStackParamList } from '../types/navigation';
@@ -18,6 +17,8 @@ import {
   WheelOption,
   WheelPicker,
 } from '../components/WheelPicker';
+import { AnimatedThemeBackground } from '../components/AnimatedThemeBackground';
+import { ThemeToggleButton } from '../components/ThemeToggleButton';
 import { useAppContext } from '../context/AppContext';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ProfileSetup'>;
@@ -97,8 +98,7 @@ const WEIGHT_UNITS: WheelOption<'kg' | 'lbs'>[] = [
 ];
 
 export function ProfileSetupScreen({ navigation, route }: Props) {
-  const { theme, themeMode, toggleTheme, profile, updateProfile } =
-    useAppContext();
+  const { theme, profile, updateProfile } = useAppContext();
   const isEditing = route.params?.isEditing ?? false;
 
   const [step, setStep] = useState(0);
@@ -259,10 +259,7 @@ export function ProfileSetupScreen({ navigation, route }: Props) {
   ];
 
   return (
-    <LinearGradient
-      colors={[theme.bgGradientTop, theme.bg, theme.bgGradientBottom]}
-      style={styles.gradient}
-    >
+    <AnimatedThemeBackground>
       <SafeAreaView style={styles.safeArea}>
         {/* Top bar */}
         <View style={styles.topBar}>
@@ -296,20 +293,7 @@ export function ProfileSetupScreen({ navigation, route }: Props) {
             })}
           </View>
 
-          <TouchableOpacity
-            onPress={toggleTheme}
-            style={[
-              styles.iconCircle,
-              { backgroundColor: theme.surface, borderColor: theme.border },
-            ]}
-            accessibilityLabel="Toggle theme"
-          >
-            <Ionicons
-              name={themeMode === 'dark' ? 'sunny-outline' : 'moon-outline'}
-              size={16}
-              color={theme.textPrimary}
-            />
-          </TouchableOpacity>
+          <ThemeToggleButton style={styles.iconCircle} />
         </View>
 
         {/* Step Headline */}
@@ -658,12 +642,11 @@ export function ProfileSetupScreen({ navigation, route }: Props) {
           </TouchableOpacity>
         </View>
       </SafeAreaView>
-    </LinearGradient>
+    </AnimatedThemeBackground>
   );
 }
 
 const styles = StyleSheet.create({
-  gradient: { flex: 1 },
   safeArea: {
     flex: 1,
     paddingHorizontal: SPACING.xl,
