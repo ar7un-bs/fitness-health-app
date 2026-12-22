@@ -44,12 +44,7 @@ export function AuthScreen({ navigation, route }: Props) {
     }
     setError(null);
     signIn(email, mode === 'register' ? fullName : undefined);
-
-    if (mode === 'register') {
-      navigation.replace('ProfileSetup', { isEditing: false });
-    } else {
-      navigation.replace('MainTabs');
-    }
+    navigation.replace('ProfileSetup', { isEditing: false });
   };
 
   return (
@@ -61,7 +56,7 @@ export function AuthScreen({ navigation, route }: Props) {
         <TouchableOpacity
           onPress={() => {
             signIn('demo@vitalpulse.app', 'Arjun Nair');
-            navigation.replace('MainTabs');
+            navigation.replace('ProfileSetup', { isEditing: false });
           }}
           style={[styles.demoChip, { backgroundColor: theme.contrastBg }]}
         >
@@ -217,9 +212,7 @@ export function AuthScreen({ navigation, route }: Props) {
               ]}
               onPress={() => {
                 signIn(email, fullName);
-                navigation.replace(
-                  mode === 'register' ? 'ProfileSetup' : 'MainTabs'
-                );
+                navigation.replace('ProfileSetup', { isEditing: false });
               }}
               activeOpacity={0.8}
             >
