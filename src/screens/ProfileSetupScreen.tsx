@@ -1,5 +1,11 @@
-import React, { useMemo, useState } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { useMemo, useRef, useState } from 'react';
+import {
+  Animated,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -16,30 +22,52 @@ import { useAppContext } from '../context/AppContext';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ProfileSetup'>;
 
-const TOTAL_STEPS = 5;
+const TOTAL_STEPS = 6;
 
 const SEX_OPTIONS: {
   value: 'Male' | 'Female' | 'Other';
-  subtitle: string;
   icon: keyof typeof Ionicons.glyphMap;
 }[] = [
-  { value: 'Male', subtitle: 'Standard male metabolic baseline', icon: 'male-outline' },
-  { value: 'Female', subtitle: 'Standard female metabolic baseline', icon: 'female-outline' },
-  { value: 'Other', subtitle: 'Neutral personalized baseline', icon: 'person-outline' },
+  { value: 'Male', icon: 'male-outline' },
+  { value: 'Female', icon: 'female-outline' },
+  { value: 'Other', icon: 'person-outline' },
 ];
 
-const GOALS: { label: FitnessGoal; icon: keyof typeof Ionicons.glyphMap }[] = [
+const GOALS: {
+  label: FitnessGoal;
+  icon: keyof typeof Ionicons.glyphMap;
+}[] = [
   { label: 'Lose Weight', icon: 'flame-outline' },
   { label: 'Build Muscle', icon: 'barbell-outline' },
   { label: 'Improve Endurance', icon: 'walk-outline' },
   { label: 'Posture & Mobility', icon: 'body-outline' },
 ];
 
-const ACTIVITY_LEVELS: ActivityLevel[] = [
-  'Sedentary',
-  'Moderate',
-  'Active',
-  'Athlete',
+const ACTIVITY_OPTIONS: {
+  value: ActivityLevel;
+  description: string;
+  icon: keyof typeof Ionicons.glyphMap;
+}[] = [
+  {
+    value: 'Sedentary',
+    description: 'Mostly sitting or desk work with minimal daily exercise.',
+    icon: 'laptop-outline',
+  },
+  {
+    value: 'Moderate',
+    description: 'Light daily walks or 2–3 workouts per week.',
+    icon: 'walk-outline',
+  },
+  {
+    value: 'Active',
+    description: 'Consistent daily movement and 4–5 workouts per week.',
+    icon: 'bicycle-outline',
+  },
+  {
+    value: 'Athlete',
+    description: 'High-volume training or sport sessions 6+ days a week.',
+    icon: 'flash-outline',
+  },
 ];
 
 function makeRangeOptions(min: number, max: number): WheelOption<number>[] {
@@ -92,6 +120,26 @@ export function ProfileSetupScreen({ navigation, route }: Props) {
     profile.activityLevel
   );
 
+  // Spring scale values for animated Goal cards
+  const goalScales = useRef<Record<FitnessGoal, Animated.Value>>({
+    'Lose Weight': new Animated.Value(1),
+    'Build Muscle': new Animated.Value(1),
+    'Improve Endurance': new Animated.Value(1),
+    'Posture & Mobility': new Animated.Value(1),
+  }).current;
+
+  const handleSelectGoal = (nextGoal: FitnessGoal) => {
+    setGoal(nextGoal);
+    const anim = goalScales[nextGoal];
+    anim.setValue(0.93);
+    Animated.spring(anim, {
+      toValue: 1,
+      friction: 4,
+      tension: 140,
+      useNativeDriver: true,
+    }).start();
+  };
+
   const normalizedHeightCm = useMemo(() => {
     if (heightUnit === 'cm') {
       return Number((heightWhole + heightDec / 10).toFixed(1));
@@ -123,7 +171,10 @@ export function ProfileSetupScreen({ navigation, route }: Props) {
       setHeightWhole(ft);
       setHeightDec(inches);
     } else {
-      const cmRounded = Math.max(120, Math.min(220, Math.round(normalizedHeightCm)));
+      const cmRounded = Math.max(
+        120,
+        Math.min(220, Math.round(normalizedHeightCm))
+      );
       setHeightUnit('cm');
       setHeightWhole(cmRounded);
       setHeightDec(0);
@@ -133,7 +184,10 @@ export function ProfileSetupScreen({ navigation, route }: Props) {
   const handleWeightUnitChange = (nextUnit: 'kg' | 'lbs') => {
     if (nextUnit === weightUnit) return;
     if (nextUnit === 'lbs') {
-      const lbs = Math.max(77, Math.min(396, Math.round(normalizedWeightKg / 0.453592)));
+      const lbs = Math.max(
+        77,
+        Math.min(396, Math.round(normalizedWeightKg / 0.453592))
+      );
       setWeightUnit('lbs');
       setWeightWhole(lbs);
       setWeightDec(0);
@@ -192,6 +246,7 @@ export function ProfileSetupScreen({ navigation, route }: Props) {
     "What's your height?",
     "What's your weight?",
     "What's your main goal?",
+    "What's your activity level?",
   ];
 
   const stepBadges = [
@@ -199,6 +254,7 @@ export function ProfileSetupScreen({ navigation, route }: Props) {
     'Nice start!',
     'Great!',
     'Almost there!',
+    'Your focus',
     'Final step!',
   ];
 
@@ -208,7 +264,7 @@ export function ProfileSetupScreen({ navigation, route }: Props) {
       style={styles.gradient}
     >
       <SafeAreaView style={styles.safeArea}>
-        {/* Top bar: Back + Segmented Progress + Skip/Theme */}
+        {/* Top bar */}
         <View style={styles.topBar}>
           <TouchableOpacity
             onPress={handleBack}
@@ -240,25 +296,23 @@ export function ProfileSetupScreen({ navigation, route }: Props) {
             })}
           </View>
 
-          <View style={styles.rightControls}>
-            <TouchableOpacity
-              onPress={toggleTheme}
-              style={[
-                styles.iconCircle,
-                { backgroundColor: theme.surface, borderColor: theme.border },
-              ]}
-              accessibilityLabel="Toggle theme"
-            >
-              <Ionicons
-                name={themeMode === 'dark' ? 'sunny-outline' : 'moon-outline'}
-                size={16}
-                color={theme.textPrimary}
-              />
-            </TouchableOpacity>
-          </View>
+          <TouchableOpacity
+            onPress={toggleTheme}
+            style={[
+              styles.iconCircle,
+              { backgroundColor: theme.surface, borderColor: theme.border },
+            ]}
+            accessibilityLabel="Toggle theme"
+          >
+            <Ionicons
+              name={themeMode === 'dark' ? 'sunny-outline' : 'moon-outline'}
+              size={16}
+              color={theme.textPrimary}
+            />
+          </TouchableOpacity>
         </View>
 
-        {/* Encouragement badge + Question Headline */}
+        {/* Step Headline */}
         <View style={styles.questionHeader}>
           <View style={styles.badgeRow}>
             <View style={[styles.brandBadge, { backgroundColor: theme.accent }]}>
@@ -273,7 +327,7 @@ export function ProfileSetupScreen({ navigation, route }: Props) {
           </Text>
         </View>
 
-        {/* Step Content Area */}
+        {/* Step Stage */}
         <View style={styles.stageCenter}>
           {step === 0 ? (
             <View style={styles.sexList}>
@@ -310,30 +364,16 @@ export function ProfileSetupScreen({ navigation, route }: Props) {
                         color={active ? theme.accent : theme.textPrimary}
                       />
                     </View>
-                    <View style={styles.sexTextCol}>
-                      <Text
-                        style={[
-                          styles.sexTitle,
-                          {
-                            color: active ? theme.onAccent : theme.textPrimary,
-                          },
-                        ]}
-                      >
-                        {opt.value}
-                      </Text>
-                      <Text
-                        style={[
-                          styles.sexSub,
-                          {
-                            color: active
-                              ? 'rgba(18, 21, 16, 0.74)'
-                              : theme.textSecondary,
-                          },
-                        ]}
-                      >
-                        {opt.subtitle}
-                      </Text>
-                    </View>
+                    <Text
+                      style={[
+                        styles.sexTitle,
+                        {
+                          color: active ? theme.onAccent : theme.textPrimary,
+                        },
+                      ]}
+                    >
+                      {opt.value}
+                    </Text>
                     <Ionicons
                       name={active ? 'checkmark-circle' : 'ellipse-outline'}
                       size={22}
@@ -446,7 +486,9 @@ export function ProfileSetupScreen({ navigation, route }: Props) {
                   { backgroundColor: theme.surface, borderColor: theme.border },
                 ]}
               >
-                <Text style={[styles.bmiChipText, { color: theme.textSecondary }]}>
+                <Text
+                  style={[styles.bmiChipText, { color: theme.textSecondary }]}
+                >
                   Calculated BMI:{' '}
                   <Text style={{ color: theme.textPrimary, fontWeight: '800' }}>
                     {bmi}
@@ -457,15 +499,20 @@ export function ProfileSetupScreen({ navigation, route }: Props) {
           ) : null}
 
           {step === 4 ? (
-            <View style={styles.goalStage}>
-              <View style={styles.goalsGrid}>
-                {GOALS.map((g) => {
-                  const active = goal === g.label;
-                  return (
+            <View style={styles.goalsGrid}>
+              {GOALS.map((g) => {
+                const active = goal === g.label;
+                return (
+                  <Animated.View
+                    key={g.label}
+                    style={[
+                      styles.goalAnimatedWrap,
+                      { transform: [{ scale: goalScales[g.label] }] },
+                    ]}
+                  >
                     <TouchableOpacity
-                      key={g.label}
-                      activeOpacity={0.85}
-                      onPress={() => setGoal(g.label)}
+                      activeOpacity={0.88}
+                      onPress={() => handleSelectGoal(g.label)}
                       style={[
                         styles.goalCard,
                         {
@@ -476,11 +523,31 @@ export function ProfileSetupScreen({ navigation, route }: Props) {
                         },
                       ]}
                     >
-                      <Ionicons
-                        name={g.icon}
-                        size={22}
-                        color={active ? theme.onAccent : theme.textPrimary}
-                      />
+                      <View style={styles.goalTopRow}>
+                        <View
+                          style={[
+                            styles.goalIconWrap,
+                            {
+                              backgroundColor: active
+                                ? theme.onAccent
+                                : theme.surfaceAlt,
+                            },
+                          ]}
+                        >
+                          <Ionicons
+                            name={g.icon}
+                            size={20}
+                            color={active ? theme.accent : theme.textPrimary}
+                          />
+                        </View>
+                        {active ? (
+                          <Ionicons
+                            name="checkmark-circle"
+                            size={20}
+                            color={theme.onAccent}
+                          />
+                        ) : null}
+                      </View>
                       <Text
                         style={[
                           styles.goalText,
@@ -492,53 +559,84 @@ export function ProfileSetupScreen({ navigation, route }: Props) {
                         {g.label}
                       </Text>
                     </TouchableOpacity>
-                  );
-                })}
-              </View>
+                  </Animated.View>
+                );
+              })}
+            </View>
+          ) : null}
 
-              <Text style={[styles.subLabel, { color: theme.textSecondary }]}>
-                ACTIVITY LEVEL
-              </Text>
-              <View style={styles.activityRow}>
-                {ACTIVITY_LEVELS.map((lvl) => {
-                  const active = activityLevel === lvl;
-                  return (
-                    <TouchableOpacity
-                      key={lvl}
-                      onPress={() => setActivityLevel(lvl)}
+          {step === 5 ? (
+            <View style={styles.activityList}>
+              {ACTIVITY_OPTIONS.map((opt) => {
+                const active = activityLevel === opt.value;
+                return (
+                  <TouchableOpacity
+                    key={opt.value}
+                    activeOpacity={0.85}
+                    onPress={() => setActivityLevel(opt.value)}
+                    style={[
+                      styles.activityCard,
+                      {
+                        backgroundColor: active
+                          ? theme.accent
+                          : theme.surface,
+                        borderColor: active ? theme.accent : theme.border,
+                      },
+                    ]}
+                  >
+                    <View
                       style={[
-                        styles.activityChip,
+                        styles.activityIconCircle,
                         {
                           backgroundColor: active
-                            ? theme.contrastBg
-                            : theme.surface,
-                          borderColor: active
-                            ? theme.contrastBg
-                            : theme.border,
+                            ? theme.onAccent
+                            : theme.surfaceAlt,
                         },
                       ]}
                     >
+                      <Ionicons
+                        name={opt.icon}
+                        size={19}
+                        color={active ? theme.accent : theme.textPrimary}
+                      />
+                    </View>
+                    <View style={styles.activityTextCol}>
                       <Text
                         style={[
-                          styles.activityText,
+                          styles.activityTitle,
+                          {
+                            color: active ? theme.onAccent : theme.textPrimary,
+                          },
+                        ]}
+                      >
+                        {opt.value}
+                      </Text>
+                      <Text
+                        style={[
+                          styles.activityDesc,
                           {
                             color: active
-                              ? theme.onContrast
+                              ? 'rgba(18, 21, 16, 0.76)'
                               : theme.textSecondary,
                           },
                         ]}
                       >
-                        {lvl}
+                        {opt.description}
                       </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
+                    </View>
+                    <Ionicons
+                      name={active ? 'checkmark-circle' : 'ellipse-outline'}
+                      size={21}
+                      color={active ? theme.onAccent : theme.textMuted}
+                    />
+                  </TouchableOpacity>
+                );
+              })}
             </View>
           ) : null}
         </View>
 
-        {/* Footer note + Full-width NEXT CTA */}
+        {/* Footer */}
         <View style={styles.footer}>
           <Text style={[styles.footerNote, { color: theme.textSecondary }]}>
             We use this information to calculate and provide you with daily
@@ -589,16 +687,12 @@ const styles = StyleSheet.create({
   progressTrackRow: {
     flex: 1,
     flexDirection: 'row',
-    gap: 6,
+    gap: 5,
   },
   progressSegment: {
     flex: 1,
     height: 4,
     borderRadius: 2,
-  },
-  rightControls: {
-    flexDirection: 'row',
-    alignItems: 'center',
   },
   questionHeader: {
     alignItems: 'center',
@@ -639,24 +733,21 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderRadius: RADIUS.xl,
     borderWidth: 1,
-    padding: SPACING.lg,
+    paddingVertical: SPACING.lg,
+    paddingHorizontal: SPACING.lg,
     gap: SPACING.md,
   },
   sexIconCircle: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  sexTextCol: { flex: 1 },
   sexTitle: {
+    flex: 1,
     fontSize: 17,
     fontWeight: '800',
-  },
-  sexSub: {
-    fontSize: 12,
-    marginTop: 2,
   },
   wheelStage: {
     alignItems: 'center',
@@ -700,47 +791,67 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
   },
-  goalStage: {
-    gap: SPACING.md,
-  },
   goalsGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: SPACING.sm,
+    gap: SPACING.md,
+  },
+  goalAnimatedWrap: {
+    width: '47.5%',
   },
   goalCard: {
-    width: '48.5%',
-    borderRadius: RADIUS.lg,
+    borderRadius: RADIUS.xl,
     borderWidth: 1,
     padding: SPACING.lg,
-    gap: 10,
+    minHeight: 132,
+    justifyContent: 'space-between',
+  },
+  goalTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  goalIconWrap: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   goalText: {
-    fontSize: 13,
-    fontWeight: '700',
+    fontSize: 15,
+    fontWeight: '800',
+    lineHeight: 20,
   },
-  subLabel: {
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 0.9,
-    marginTop: SPACING.xs,
+  activityList: {
+    gap: SPACING.sm + 2,
   },
-  activityRow: {
+  activityCard: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: SPACING.sm,
-  },
-  activityChip: {
-    flex: 1,
-    minWidth: '22%',
-    paddingVertical: 10,
-    borderRadius: RADIUS.pill,
-    borderWidth: 1,
     alignItems: 'center',
+    borderRadius: RADIUS.xl,
+    borderWidth: 1,
+    padding: SPACING.md + 2,
+    gap: SPACING.md,
   },
-  activityText: {
+  activityIconCircle: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  activityTextCol: {
+    flex: 1,
+  },
+  activityTitle: {
+    fontSize: 15,
+    fontWeight: '800',
+  },
+  activityDesc: {
     fontSize: 12,
-    fontWeight: '700',
+    lineHeight: 16,
+    marginTop: 2,
   },
   footer: {
     gap: SPACING.md,

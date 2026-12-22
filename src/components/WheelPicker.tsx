@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import {
+  Animated,
   NativeScrollEvent,
   NativeSyntheticEvent,
   ScrollView,
@@ -41,99 +42,179 @@ export function WheelPicker<T extends string | number>({
     options.findIndex((o) => o.value === value)
   );
 
+  const scrollY = useRef(
+    new Animated.Value(selectedIndex * WHEEL_ITEM_HEIGHT)
+  ).current;
+
+  // Prevent useEffect from fighting user scroll or tap-to-scroll animations
+  const internalUpdateRef = useRef<T | null>(null);
+  const momentumRunningRef = useRef(false);
+  const snapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   useEffect(() => {
-    const y = selectedIndex * WHEEL_ITEM_HEIGHT;
-    const timer = setTimeout(() => {
-      scrollRef.current?.scrollTo({ y, animated: false });
-    }, 10);
-    return () => clearTimeout(timer);
-  }, [selectedIndex, options.length]);
+    if (internalUpdateRef.current === value) {
+      internalUpdateRef.current = null;
+      return;
+    }
+    const targetY = selectedIndex * WHEEL_ITEM_HEIGHT;
+    scrollY.setValue(targetY);
+    const frame = requestAnimationFrame(() => {
+      scrollRef.current?.scrollTo({ y: targetY, animated: false });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [selectedIndex, options.length, value, scrollY]);
+
+  useEffect(() => {
+    return () => {
+      if (snapTimerRef.current) clearTimeout(snapTimerRef.current);
+    };
+  }, []);
 
   const commitOffset = (offsetY: number) => {
     const rawIndex = Math.round(offsetY / WHEEL_ITEM_HEIGHT);
     const clamped = Math.max(0, Math.min(options.length - 1, rawIndex));
-    if (options[clamped] && options[clamped].value !== value) {
-      onChange(options[clamped].value);
+    const chosen = options[clamped];
+    if (chosen && chosen.value !== value) {
+      internalUpdateRef.current = chosen.value;
+      onChange(chosen.value);
     }
+  };
+
+  const handleScrollBeginDrag = () => {
+    momentumRunningRef.current = false;
+    if (snapTimerRef.current) clearTimeout(snapTimerRef.current);
+  };
+
+  const handleMomentumBegin = () => {
+    momentumRunningRef.current = true;
+    if (snapTimerRef.current) clearTimeout(snapTimerRef.current);
   };
 
   const handleMomentumEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    momentumRunningRef.current = false;
     commitOffset(e.nativeEvent.contentOffset.y);
   };
 
-  const handleDragEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    // Only commit immediately if velocity is near zero (e.g. slow drag / web)
-    const vy = e.nativeEvent.velocity?.y ?? 0;
-    if (Math.abs(vy) < 0.05) {
-      commitOffset(e.nativeEvent.contentOffset.y);
-    }
+  const handleScrollEndDrag = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const offsetY = e.nativeEvent.contentOffset.y;
+    if (snapTimerRef.current) clearTimeout(snapTimerRef.current);
+    snapTimerRef.current = setTimeout(() => {
+      if (!momentumRunningRef.current) {
+        const snappedIndex = Math.max(
+          0,
+          Math.min(options.length - 1, Math.round(offsetY / WHEEL_ITEM_HEIGHT))
+        );
+        scrollRef.current?.scrollTo({
+          y: snappedIndex * WHEEL_ITEM_HEIGHT,
+          animated: true,
+        });
+        commitOffset(snappedIndex * WHEEL_ITEM_HEIGHT);
+      }
+    }, 80);
   };
 
   const handleTapItem = (idx: number) => {
+    const chosen = options[idx];
+    if (!chosen) return;
+    if (snapTimerRef.current) clearTimeout(snapTimerRef.current);
+    momentumRunningRef.current = false;
+    internalUpdateRef.current = chosen.value;
     scrollRef.current?.scrollTo({
       y: idx * WHEEL_ITEM_HEIGHT,
       animated: true,
     });
-    if (options[idx]) {
-      onChange(options[idx].value);
+    if (chosen.value !== value) {
+      onChange(chosen.value);
     }
   };
 
+  const justify =
+    align === 'left'
+      ? 'flex-start'
+      : align === 'right'
+      ? 'flex-end'
+      : 'center';
+
   return (
-    <View style={[styles.container, { width, height: WHEEL_ITEM_HEIGHT * VISIBLE_ROWS }]}>
-      <ScrollView
-        ref={scrollRef}
+    <View
+      style={[
+        styles.container,
+        { width, height: WHEEL_ITEM_HEIGHT * VISIBLE_ROWS },
+      ]}
+    >
+      <Animated.ScrollView
+        ref={scrollRef as React.RefObject<React.ComponentRef<typeof ScrollView>>}
         showsVerticalScrollIndicator={false}
         snapToInterval={WHEEL_ITEM_HEIGHT}
+        snapToAlignment="start"
         decelerationRate="fast"
+        bounces={false}
+        overScrollMode="never"
         nestedScrollEnabled
+        scrollEventThrottle={16}
+        onScroll={Animated.event(
+          [{ nativeEvent: { contentOffset: { y: scrollY } } }],
+          { useNativeDriver: true }
+        )}
+        onScrollBeginDrag={handleScrollBeginDrag}
+        onScrollEndDrag={handleScrollEndDrag}
+        onMomentumScrollBegin={handleMomentumBegin}
         onMomentumScrollEnd={handleMomentumEnd}
-        onScrollEndDrag={handleDragEnd}
         contentContainerStyle={{
           paddingVertical: WHEEL_ITEM_HEIGHT * SPACER_COUNT,
         }}
       >
         {options.map((opt, idx) => {
-          const distance = Math.abs(idx - selectedIndex);
-          const isSelected = distance === 0;
-          const opacity =
-            distance === 0 ? 1 : distance === 1 ? 0.55 : 0.24;
+          const center = idx * WHEEL_ITEM_HEIGHT;
+          const inputRange = [
+            center - WHEEL_ITEM_HEIGHT * 2,
+            center - WHEEL_ITEM_HEIGHT,
+            center,
+            center + WHEEL_ITEM_HEIGHT,
+            center + WHEEL_ITEM_HEIGHT * 2,
+          ];
+
+          const scale = scrollY.interpolate({
+            inputRange,
+            outputRange: [0.76, 0.88, 1.06, 0.88, 0.76],
+            extrapolate: 'clamp',
+          });
+
+          const opacity = scrollY.interpolate({
+            inputRange,
+            outputRange: [0.22, 0.5, 1, 0.5, 0.22],
+            extrapolate: 'clamp',
+          });
+
+          const isSelected = idx === selectedIndex;
 
           return (
             <TouchableOpacity
               key={`${String(opt.value)}-${idx}`}
-              activeOpacity={0.75}
+              activeOpacity={0.8}
               onPress={() => handleTapItem(idx)}
               style={[
                 styles.itemRow,
-                {
-                  height: WHEEL_ITEM_HEIGHT,
-                  justifyContent:
-                    align === 'left'
-                      ? 'flex-start'
-                      : align === 'right'
-                      ? 'flex-end'
-                      : 'center',
-                },
+                { height: WHEEL_ITEM_HEIGHT, justifyContent: justify },
               ]}
             >
-              <Text
-                style={[
-                  styles.itemText,
-                  {
-                    color: isSelected ? theme.onAccent : theme.textSecondary,
-                    opacity,
-                    fontSize: isSelected ? 22 : distance === 1 ? 18 : 15,
-                    fontWeight: isSelected ? '800' : '600',
-                  },
-                ]}
-              >
-                {opt.label}
-              </Text>
+              <Animated.View style={{ transform: [{ scale }], opacity }}>
+                <Text
+                  style={[
+                    styles.itemText,
+                    {
+                      color: isSelected ? theme.onAccent : theme.textSecondary,
+                      fontWeight: isSelected ? '800' : '600',
+                    },
+                  ]}
+                >
+                  {opt.label}
+                </Text>
+              </Animated.View>
             </TouchableOpacity>
           );
         })}
-      </ScrollView>
+      </Animated.ScrollView>
     </View>
   );
 }
@@ -148,6 +229,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
   },
   itemText: {
+    fontSize: 20,
     fontVariant: ['tabular-nums'],
     letterSpacing: -0.3,
   },

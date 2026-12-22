@@ -27,7 +27,7 @@ export function MetricCard({
   delta,
   icon,
   featured = false,
-  sparkPoints = [18, 22, 16, 26, 20, 29],
+  sparkPoints,
   onPress,
   style,
 }: MetricCardProps) {
@@ -35,20 +35,25 @@ export function MetricCard({
 
   const textMain = featured ? theme.onAccent : theme.textPrimary;
   const textSub = featured ? 'rgba(18, 21, 16, 0.72)' : theme.textSecondary;
-  const iconBg = featured ? theme.onAccent : theme.contrastBg;
-  const iconColor = featured ? theme.accent : theme.onContrast;
+  const iconBg = featured ? theme.onAccent : theme.surfaceAlt;
+  const iconColor = featured ? theme.accent : theme.textPrimary;
   const lineColor = featured ? 'rgba(18, 21, 16, 0.55)' : theme.textSecondary;
 
-  const min = Math.min(...sparkPoints);
-  const max = Math.max(...sparkPoints);
-  const range = Math.max(1, max - min);
-  const sparkPath = sparkPoints
-    .map((pt, i) => {
-      const x = (i / Math.max(1, sparkPoints.length - 1)) * 34;
-      const y = 16 - ((pt - min) / range) * 12;
-      return `${i === 0 ? 'M' : 'L'} ${x.toFixed(1)} ${y.toFixed(1)}`;
-    })
-    .join(' ');
+  const sparkPath =
+    sparkPoints && sparkPoints.length > 1
+      ? (() => {
+          const min = Math.min(...sparkPoints);
+          const max = Math.max(...sparkPoints);
+          const range = Math.max(1, max - min);
+          return sparkPoints
+            .map((pt, i) => {
+              const x = (i / (sparkPoints.length - 1)) * 34;
+              const y = 16 - ((pt - min) / range) * 12;
+              return `${i === 0 ? 'M' : 'L'} ${x.toFixed(1)} ${y.toFixed(1)}`;
+            })
+            .join(' ');
+        })()
+      : null;
 
   const inner = (
     <>
@@ -83,16 +88,20 @@ export function MetricCard({
           ) : null}
         </View>
 
-        <Svg width={36} height={18} viewBox="0 0 36 18">
-          <Path
-            d={sparkPath}
-            stroke={lineColor}
-            strokeWidth={1.7}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            fill="none"
-          />
-        </Svg>
+        {sparkPath ? (
+          <Svg width={36} height={18} viewBox="0 0 36 18">
+            <Path
+              d={sparkPath}
+              stroke={lineColor}
+              strokeWidth={1.7}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              fill="none"
+            />
+          </Svg>
+        ) : (
+          <Ionicons name="chevron-forward" size={16} color={textSub} />
+        )}
       </View>
     </>
   );
@@ -136,11 +145,11 @@ export function MetricCard({
 const styles = StyleSheet.create({
   touch: { flex: 1 },
   card: {
-    borderRadius: RADIUS.lg,
-    padding: SPACING.md + 2,
+    borderRadius: RADIUS.xl,
+    padding: SPACING.lg,
     flex: 1,
     justifyContent: 'space-between',
-    minHeight: 118,
+    minHeight: 112,
   },
   topRow: {
     flexDirection: 'row',
@@ -182,16 +191,16 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   value: {
-    fontSize: 20,
+    fontSize: 22,
     fontWeight: '800',
-    letterSpacing: -0.5,
+    letterSpacing: -0.6,
   },
   unit: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
   },
   delta: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: '600',
     marginTop: 2,
   },
