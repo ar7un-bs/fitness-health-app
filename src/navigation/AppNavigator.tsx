@@ -167,15 +167,17 @@ function FloatingCapsuleDock({ state, navigation }: BottomTabBarProps) {
 }
 
 function MainTabsNavigator() {
+  const { theme } = useAppContext();
   return (
     <Tab.Navigator
       tabBar={(props) => <FloatingCapsuleDock {...props} />}
       screenOptions={{
         headerShown: false,
-        animation: 'shift',
+        animation: 'fade',
+        sceneStyle: { backgroundColor: theme.bg },
         transitionSpec: {
           animation: 'timing',
-          config: { duration: 220 },
+          config: { duration: 140 },
         },
       }}
     >
@@ -205,25 +207,28 @@ export function AppNavigator() {
   };
 
   return (
-    <NavigationContainer theme={navTheme}>
-      <Stack.Navigator
-        initialRouteName="Splash"
-        screenOptions={{
-          headerShown: false,
-          animation: 'slide_from_right',
-          contentStyle: { backgroundColor: theme.bg },
-        }}
-      >
-        <Stack.Screen name="Splash" component={SplashScreen} />
-        <Stack.Screen name="Auth" component={AuthScreen} />
-        <Stack.Screen name="ProfileSetup" component={ProfileSetupScreen} />
-        <Stack.Screen name="MainTabs" component={MainTabsNavigator} />
-        <Stack.Screen name="HealthMetrics" component={HealthMetricsScreen} />
-        <Stack.Screen name="WaterSleep" component={WaterSleepScreen} />
-        <Stack.Screen name="FoodScanner" component={FoodScannerScreen} />
-        <Stack.Screen name="PostureChecker" component={PostureCheckerScreen} />
-      </Stack.Navigator>
-    </NavigationContainer>
+    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+      <NavigationContainer theme={navTheme}>
+        <Stack.Navigator
+          initialRouteName="Splash"
+          screenOptions={{
+            headerShown: false,
+            animation: 'fade',
+            animationDuration: 150,
+            contentStyle: { backgroundColor: theme.bg },
+          }}
+        >
+          <Stack.Screen name="Splash" component={SplashScreen} />
+          <Stack.Screen name="Auth" component={AuthScreen} />
+          <Stack.Screen name="ProfileSetup" component={ProfileSetupScreen} />
+          <Stack.Screen name="MainTabs" component={MainTabsNavigator} />
+          <Stack.Screen name="HealthMetrics" component={HealthMetricsScreen} />
+          <Stack.Screen name="WaterSleep" component={WaterSleepScreen} />
+          <Stack.Screen name="FoodScanner" component={FoodScannerScreen} />
+          <Stack.Screen name="PostureChecker" component={PostureCheckerScreen} />
+        </Stack.Navigator>
+      </NavigationContainer>
+    </View>
   );
 }
 

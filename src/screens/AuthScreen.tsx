@@ -23,9 +23,9 @@ export function AuthScreen({ navigation, route }: Props) {
   const [mode, setMode] = useState<'login' | 'register'>(
     route.params?.initialMode ?? 'login'
   );
-  const [fullName, setFullName] = useState('Arjun Nair');
-  const [email, setEmail] = useState('arjun@vitalpulse.app');
-  const [password, setPassword] = useState('Pulse@2026');
+  const [fullName, setFullName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
 

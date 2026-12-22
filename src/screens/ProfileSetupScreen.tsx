@@ -377,14 +377,17 @@ export function ProfileSetupScreen({ navigation, route }: Props) {
               />
               <View style={styles.wheelColumns}>
                 <WheelPicker
+                  key="age-wheel"
                   options={AGE_OPTIONS}
                   value={age}
                   onChange={setAge}
                   width={104}
                 />
-                <Text style={[styles.fixedUnit, { color: theme.onAccent }]}>
-                  years
-                </Text>
+                <View style={styles.inlineCenterBox}>
+                  <Text style={[styles.fixedUnit, { color: theme.onAccent }]}>
+                    years
+                  </Text>
+                </View>
               </View>
             </View>
           ) : null}
@@ -397,6 +400,7 @@ export function ProfileSetupScreen({ navigation, route }: Props) {
               />
               <View style={styles.wheelColumns}>
                 <WheelPicker
+                  key={`height-whole-${heightUnit}`}
                   options={
                     heightUnit === 'cm' ? CM_WHOLE_OPTIONS : FT_WHOLE_OPTIONS
                   }
@@ -404,18 +408,24 @@ export function ProfileSetupScreen({ navigation, route }: Props) {
                   onChange={setHeightWhole}
                   width={84}
                 />
-                <Text style={[styles.separatorGlyph, { color: theme.onAccent }]}>
-                  {heightUnit === 'cm' ? '.' : "'"}
-                </Text>
+                <View style={styles.inlineCenterBox}>
+                  <Text
+                    style={[styles.separatorGlyph, { color: theme.onAccent }]}
+                  >
+                    {heightUnit === 'cm' ? '.' : "'"}
+                  </Text>
+                </View>
                 <WheelPicker
+                  key={`height-dec-${heightUnit}`}
                   options={
                     heightUnit === 'cm' ? DEC_0_9_OPTIONS : INCH_0_11_OPTIONS
                   }
                   value={heightDec}
                   onChange={setHeightDec}
-                  width={68}
+                  width={64}
                 />
                 <WheelPicker
+                  key="height-unit"
                   options={HEIGHT_UNITS}
                   value={heightUnit}
                   onChange={handleHeightUnitChange}
@@ -437,6 +447,7 @@ export function ProfileSetupScreen({ navigation, route }: Props) {
                 />
                 <View style={styles.wheelColumns}>
                   <WheelPicker
+                    key={`weight-whole-${weightUnit}`}
                     options={
                       weightUnit === 'kg' ? KG_WHOLE_OPTIONS : LBS_WHOLE_OPTIONS
                     }
@@ -444,18 +455,22 @@ export function ProfileSetupScreen({ navigation, route }: Props) {
                     onChange={setWeightWhole}
                     width={84}
                   />
-                  <Text
-                    style={[styles.separatorGlyph, { color: theme.onAccent }]}
-                  >
-                    .
-                  </Text>
+                  <View style={styles.inlineCenterBox}>
+                    <Text
+                      style={[styles.separatorGlyph, { color: theme.onAccent }]}
+                    >
+                      .
+                    </Text>
+                  </View>
                   <WheelPicker
+                    key="weight-dec"
                     options={DEC_0_9_OPTIONS}
                     value={weightDec}
                     onChange={setWeightDec}
-                    width={68}
+                    width={64}
                   />
                   <WheelPicker
+                    key="weight-unit"
                     options={WEIGHT_UNITS}
                     value={weightUnit}
                     onChange={handleWeightUnitChange}
@@ -733,32 +748,46 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   wheelStage: {
+    width: '100%',
+    height: WHEEL_ITEM_HEIGHT * 5,
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
   },
   centerPillBand: {
     position: 'absolute',
-    left: 4,
-    right: 4,
+    left: 8,
+    right: 8,
     top: WHEEL_ITEM_HEIGHT * 2,
     height: WHEEL_ITEM_HEIGHT,
     borderRadius: RADIUS.pill,
   },
   wheelColumns: {
+    height: WHEEL_ITEM_HEIGHT * 5,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
   },
+  inlineCenterBox: {
+    height: WHEEL_ITEM_HEIGHT,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
   separatorGlyph: {
     fontSize: 22,
+    lineHeight: 26,
     fontWeight: '800',
     marginHorizontal: 2,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
   },
   fixedUnit: {
     fontSize: 19,
+    lineHeight: 24,
     fontWeight: '800',
     marginLeft: 6,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
   },
   weightStageWrap: {
     alignItems: 'center',

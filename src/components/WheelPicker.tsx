@@ -1,9 +1,8 @@
-import React, { memo, useCallback, useEffect, useRef, useState } from 'react';
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  FlatList,
-  ListRenderItemInfo,
   NativeScrollEvent,
   NativeSyntheticEvent,
+  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -25,7 +24,6 @@ interface WheelPickerProps<T extends string | number> {
   value: T;
   onChange: (next: T) => void;
   width?: number;
-  align?: 'center' | 'left' | 'right';
 }
 
 interface RowProps {
@@ -33,7 +31,6 @@ interface RowProps {
   distance: number;
   activeColor: string;
   inactiveColor: string;
-  justify: 'center' | 'flex-start' | 'flex-end';
   onPress: () => void;
 }
 
@@ -42,7 +39,6 @@ const WheelRow = memo(function WheelRow({
   distance,
   activeColor,
   inactiveColor,
-  justify,
   onPress,
 }: RowProps) {
   const isCenter = distance === 0;
@@ -52,10 +48,7 @@ const WheelRow = memo(function WheelRow({
     <TouchableOpacity
       activeOpacity={0.75}
       onPress={onPress}
-      style={[
-        styles.itemRow,
-        { height: WHEEL_ITEM_HEIGHT, justifyContent: justify },
-      ]}
+      style={[styles.itemRow, { height: WHEEL_ITEM_HEIGHT }]}
     >
       <Text
         numberOfLines={1}
@@ -78,10 +71,9 @@ export function WheelPicker<T extends string | number>({
   value,
   onChange,
   width = 88,
-  align = 'center',
 }: WheelPickerProps<T>) {
   const { theme } = useAppContext();
-  const listRef = useRef<FlatList<WheelOption<T>>>(null);
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
   const selectedIndex = Math.max(
     0,
@@ -90,30 +82,58 @@ export function WheelPicker<T extends string | number>({
 
   const [highlightIndex, setHighlightIndex] = useState(selectedIndex);
   const internalCommitRef = useRef<T | null>(null);
-  const isDraggingRef = useRef(false);
+  const isMomentumRef = useRef(false);
+  const hasLaidOutRef = useRef(false);
+  const settleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Sync only when value or options change externally (e.g. unit conversion)
-  useEffect(() => {
-    if (internalCommitRef.current === value) {
-      internalCommitRef.current = null;
-      return;
-    }
-    setHighlightIndex(selectedIndex);
-    listRef.current?.scrollToOffset({
-      offset: selectedIndex * WHEEL_ITEM_HEIGHT,
-      animated: false,
-    });
-  }, [selectedIndex, options.length, value]);
+  const snapOffsets = useMemo(
+    () => options.map((_, i) => i * WHEEL_ITEM_HEIGHT),
+    [options]
+  );
 
   const clampIndex = useCallback(
     (rawIdx: number) => Math.max(0, Math.min(options.length - 1, rawIdx)),
     [options.length]
   );
 
-  const commitOffset = useCallback(
-    (offsetY: number) => {
-      const idx = clampIndex(Math.round(offsetY / WHEEL_ITEM_HEIGHT));
-      setHighlightIndex(idx);
+  useEffect(() => {
+    if (internalCommitRef.current === value) {
+      internalCommitRef.current = null;
+      return;
+    }
+    setHighlightIndex(selectedIndex);
+    if (hasLaidOutRef.current) {
+      scrollRef.current?.scrollTo({
+        y: selectedIndex * WHEEL_ITEM_HEIGHT,
+        animated: false,
+      });
+    }
+  }, [selectedIndex, options.length, value]);
+
+  useEffect(() => {
+    return () => {
+      if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
+    };
+  }, []);
+
+  const handleLayout = useCallback(() => {
+    if (!hasLaidOutRef.current) {
+      hasLaidOutRef.current = true;
+      scrollRef.current?.scrollTo({
+        y: selectedIndex * WHEEL_ITEM_HEIGHT,
+        animated: false,
+      });
+    }
+  }, [selectedIndex]);
+
+  const commitIndex = useCallback(
+    (rawOffsetY: number, snapIfNeeded: boolean) => {
+      const idx = clampIndex(Math.round(rawOffsetY / WHEEL_ITEM_HEIGHT));
+      const targetY = idx * WHEEL_ITEM_HEIGHT;
+      if (snapIfNeeded && Math.abs(rawOffsetY - targetY) > 1) {
+        scrollRef.current?.scrollTo({ y: targetY, animated: true });
+      }
+      setHighlightIndex((prev) => (prev === idx ? prev : idx));
       const chosen = options[idx];
       if (chosen && chosen.value !== value) {
         internalCommitRef.current = chosen.value;
@@ -125,35 +145,47 @@ export function WheelPicker<T extends string | number>({
 
   const handleScroll = useCallback(
     (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-      const idx = clampIndex(
-        Math.round(e.nativeEvent.contentOffset.y / WHEEL_ITEM_HEIGHT)
-      );
+      const offsetY = e.nativeEvent.contentOffset.y;
+      const idx = clampIndex(Math.round(offsetY / WHEEL_ITEM_HEIGHT));
       setHighlightIndex((prev) => (prev === idx ? prev : idx));
+      const chosen = options[idx];
+      if (chosen && chosen.value !== value) {
+        internalCommitRef.current = chosen.value;
+        onChange(chosen.value);
+      }
     },
-    [clampIndex]
+    [clampIndex, onChange, options, value]
   );
 
   const handleScrollBeginDrag = useCallback(() => {
-    isDraggingRef.current = true;
+    isMomentumRef.current = false;
+    if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
   }, []);
 
-  const handleScrollEndDrag = useCallback(
-    (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-      isDraggingRef.current = false;
-      const vy = e.nativeEvent.velocity?.y ?? 0;
-      if (Math.abs(vy) < 0.05) {
-        commitOffset(e.nativeEvent.contentOffset.y);
-      }
-    },
-    [commitOffset]
-  );
+  const handleMomentumBegin = useCallback(() => {
+    isMomentumRef.current = true;
+    if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
+  }, []);
 
   const handleMomentumEnd = useCallback(
     (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-      isDraggingRef.current = false;
-      commitOffset(e.nativeEvent.contentOffset.y);
+      isMomentumRef.current = false;
+      commitIndex(e.nativeEvent.contentOffset.y, true);
     },
-    [commitOffset]
+    [commitIndex]
+  );
+
+  const handleScrollEndDrag = useCallback(
+    (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+      const offsetY = e.nativeEvent.contentOffset.y;
+      if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
+      settleTimerRef.current = setTimeout(() => {
+        if (!isMomentumRef.current) {
+          commitIndex(offsetY, true);
+        }
+      }, 90);
+    },
+    [commitIndex]
   );
 
   const handleTapItem = useCallback(
@@ -161,9 +193,11 @@ export function WheelPicker<T extends string | number>({
       const clamped = clampIndex(idx);
       const chosen = options[clamped];
       if (!chosen) return;
+      if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
+      isMomentumRef.current = false;
       setHighlightIndex(clamped);
-      listRef.current?.scrollToOffset({
-        offset: clamped * WHEEL_ITEM_HEIGHT,
+      scrollRef.current?.scrollTo({
+        y: clamped * WHEEL_ITEM_HEIGHT,
         animated: true,
       });
       if (chosen.value !== value) {
@@ -174,44 +208,6 @@ export function WheelPicker<T extends string | number>({
     [clampIndex, onChange, options, value]
   );
 
-  const justify =
-    align === 'left'
-      ? 'flex-start'
-      : align === 'right'
-      ? 'flex-end'
-      : 'center';
-
-  const getItemLayout = useCallback(
-    (_: ArrayLike<WheelOption<T>> | null | undefined, index: number) => ({
-      length: WHEEL_ITEM_HEIGHT,
-      offset: WHEEL_ITEM_HEIGHT * index,
-      index,
-    }),
-    []
-  );
-
-  const renderItem = useCallback(
-    ({ item, index }: ListRenderItemInfo<WheelOption<T>>) => (
-      <WheelRow
-        label={item.label}
-        distance={Math.abs(index - highlightIndex)}
-        activeColor={theme.onAccent}
-        inactiveColor={theme.textSecondary}
-        justify={justify}
-        onPress={() => handleTapItem(index)}
-      />
-    ),
-    [
-      handleTapItem,
-      highlightIndex,
-      justify,
-      theme.onAccent,
-      theme.textSecondary,
-    ]
-  );
-
-  const spacer = <View style={{ height: WHEEL_ITEM_HEIGHT * SPACER_COUNT }} />;
-
   return (
     <View
       style={[
@@ -219,32 +215,36 @@ export function WheelPicker<T extends string | number>({
         { width, height: WHEEL_ITEM_HEIGHT * VISIBLE_ROWS },
       ]}
     >
-      <FlatList
-        ref={listRef}
-        data={options}
-        keyExtractor={(item, idx) => `${String(item.value)}-${idx}`}
-        renderItem={renderItem}
-        getItemLayout={getItemLayout}
-        initialScrollIndex={selectedIndex}
-        ListHeaderComponent={spacer}
-        ListFooterComponent={spacer}
+      <ScrollView
+        ref={scrollRef}
+        onLayout={handleLayout}
         showsVerticalScrollIndicator={false}
-        snapToInterval={WHEEL_ITEM_HEIGHT}
-        snapToAlignment="start"
+        snapToOffsets={snapOffsets}
         decelerationRate="fast"
         bounces={false}
         overScrollMode="never"
         nestedScrollEnabled
-        windowSize={7}
-        maxToRenderPerBatch={12}
-        initialNumToRender={12}
-        removeClippedSubviews={false}
         scrollEventThrottle={16}
         onScroll={handleScroll}
         onScrollBeginDrag={handleScrollBeginDrag}
         onScrollEndDrag={handleScrollEndDrag}
+        onMomentumScrollBegin={handleMomentumBegin}
         onMomentumScrollEnd={handleMomentumEnd}
-      />
+        contentContainerStyle={{
+          paddingVertical: WHEEL_ITEM_HEIGHT * SPACER_COUNT,
+        }}
+      >
+        {options.map((opt, idx) => (
+          <WheelRow
+            key={`${String(opt.value)}-${idx}`}
+            label={opt.label}
+            distance={Math.abs(idx - highlightIndex)}
+            activeColor={theme.onAccent}
+            inactiveColor={theme.textSecondary}
+            onPress={() => handleTapItem(idx)}
+          />
+        ))}
+      </ScrollView>
     </View>
   );
 }
@@ -254,15 +254,18 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   itemRow: {
-    flexDirection: 'row',
+    width: '100%',
     alignItems: 'center',
-    paddingHorizontal: 6,
+    justifyContent: 'center',
   },
   itemText: {
-    fontSize: 20,
+    fontSize: 21,
+    lineHeight: 25,
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
     letterSpacing: -0.3,
     textAlign: 'center',
+    textAlignVertical: 'center',
+    includeFontPadding: false,
   },
 });
