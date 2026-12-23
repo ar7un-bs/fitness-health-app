@@ -1,0 +1,230 @@
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.db.models import ExerciseItem, FoodItem
+
+SEED_FOODS = [
+    {
+        "name": "Oats & Chia Porridge with Banana",
+        "source": "curated",
+        "reference_grams": 100.0,
+        "calories_per_ref": 135.0,
+        "protein_g": 4.5,
+        "carbs_g": 23.0,
+        "fats_g": 2.8,
+        "diet_tags": ["vegetarian", "vegan"],
+        "allergen_tags": ["gluten"],
+        "meal_types": ["breakfast"],
+    },
+    {
+        "name": "Idli with Sambar (Steamed Rice Cakes)",
+        "source": "curated",
+        "reference_grams": 100.0,
+        "calories_per_ref": 115.0,
+        "protein_g": 3.8,
+        "carbs_g": 21.5,
+        "fats_g": 1.2,
+        "diet_tags": ["vegetarian", "vegan"],
+        "allergen_tags": [],
+        "meal_types": ["breakfast"],
+    },
+    {
+        "name": "Moong Dal Chilla (Savory Lentil Crepe)",
+        "source": "curated",
+        "reference_grams": 100.0,
+        "calories_per_ref": 148.0,
+        "protein_g": 8.2,
+        "carbs_g": 20.0,
+        "fats_g": 3.5,
+        "diet_tags": ["vegetarian", "vegan"],
+        "allergen_tags": [],
+        "meal_types": ["breakfast", "snack"],
+    },
+    {
+        "name": "Boiled Eggs & Whole Wheat Toast",
+        "source": "curated",
+        "reference_grams": 100.0,
+        "calories_per_ref": 175.0,
+        "protein_g": 10.5,
+        "carbs_g": 14.0,
+        "fats_g": 8.0,
+        "diet_tags": ["non_vegetarian", "eggetarian"],
+        "allergen_tags": ["eggs", "gluten"],
+        "meal_types": ["breakfast"],
+    },
+    {
+        "name": "Brown Rice, Dal Tadka & Mixed Sabzi",
+        "source": "curated",
+        "reference_grams": 100.0,
+        "calories_per_ref": 128.0,
+        "protein_g": 4.9,
+        "carbs_g": 21.0,
+        "fats_g": 2.4,
+        "diet_tags": ["vegetarian", "vegan"],
+        "allergen_tags": [],
+        "meal_types": ["lunch", "dinner"],
+    },
+    {
+        "name": "Grilled Chicken Breast with Quinoa & Greens",
+        "source": "curated",
+        "reference_grams": 100.0,
+        "calories_per_ref": 152.0,
+        "protein_g": 18.0,
+        "carbs_g": 11.0,
+        "fats_g": 3.6,
+        "diet_tags": ["non_vegetarian"],
+        "allergen_tags": [],
+        "meal_types": ["lunch", "dinner"],
+    },
+    {
+        "name": "Paneer Bhurji & Multigrain Roti",
+        "source": "curated",
+        "reference_grams": 100.0,
+        "calories_per_ref": 190.0,
+        "protein_g": 9.8,
+        "carbs_g": 15.0,
+        "fats_g": 9.5,
+        "diet_tags": ["vegetarian"],
+        "allergen_tags": ["dairy", "gluten"],
+        "meal_types": ["lunch", "dinner"],
+    },
+    {
+        "name": "Rajma Chawal (Kidney Bean Curry & Rice)",
+        "source": "curated",
+        "reference_grams": 100.0,
+        "calories_per_ref": 132.0,
+        "protein_g": 5.2,
+        "carbs_g": 22.5,
+        "fats_g": 2.1,
+        "diet_tags": ["vegetarian", "vegan"],
+        "allergen_tags": [],
+        "meal_types": ["lunch", "dinner"],
+    },
+    {
+        "name": "Roasted Chickpeas & Cucumber Salad",
+        "source": "curated",
+        "reference_grams": 100.0,
+        "calories_per_ref": 140.0,
+        "protein_g": 6.8,
+        "carbs_g": 20.0,
+        "fats_g": 3.2,
+        "diet_tags": ["vegetarian", "vegan"],
+        "allergen_tags": [],
+        "meal_types": ["snack"],
+    },
+    {
+        "name": "Greek Yogurt with Mixed Berries",
+        "source": "curated",
+        "reference_grams": 100.0,
+        "calories_per_ref": 95.0,
+        "protein_g": 8.0,
+        "carbs_g": 9.5,
+        "fats_g": 2.2,
+        "diet_tags": ["vegetarian"],
+        "allergen_tags": ["dairy"],
+        "meal_types": ["snack", "breakfast"],
+    },
+    {
+        "name": "Peanut Butter Banana Smoothie",
+        "source": "curated",
+        "reference_grams": 100.0,
+        "calories_per_ref": 145.0,
+        "protein_g": 5.5,
+        "carbs_g": 16.0,
+        "fats_g": 6.8,
+        "diet_tags": ["vegetarian", "vegan"],
+        "allergen_tags": ["peanuts"],
+        "meal_types": ["snack", "breakfast"],
+    },
+]
+
+SEED_EXERCISES = [
+    {
+        "name": "Bodyweight Squat",
+        "difficulty": "beginner",
+        "required_equipment": [],
+        "muscle_group": "legs",
+        "instructions": "Stand with feet shoulder-width apart, brace core, lower hips back and down until thighs are near parallel, then drive through heels to stand.",
+        "substitutions": ["Chair Squat", "Wall Sit"],
+        "pose_rule_id": "squat",
+    },
+    {
+        "name": "Push-Up",
+        "difficulty": "beginner",
+        "required_equipment": [],
+        "muscle_group": "chest_arms",
+        "instructions": "Place hands slightly wider than shoulders, keep body in a straight line from head to heels, lower chest toward floor with elbows at ~45 deg, and press back up.",
+        "substitutions": ["Incline Push-Up", "Knee Push-Up"],
+        "pose_rule_id": "pushup",
+    },
+    {
+        "name": "Glute Bridge",
+        "difficulty": "beginner",
+        "required_equipment": [],
+        "muscle_group": "glutes_core",
+        "instructions": "Lie on your back with knees bent and feet flat. Drive through heels to lift hips until shoulders, hips, and knees align; pause and lower slowly.",
+        "substitutions": ["Marching Bridge"],
+        "pose_rule_id": None,
+    },
+    {
+        "name": "Forearm Plank",
+        "difficulty": "beginner",
+        "required_equipment": [],
+        "muscle_group": "core",
+        "instructions": "Rest on forearms with elbows under shoulders, brace core and glutes, and hold a neutral spine without sagging hips.",
+        "substitutions": ["Knee Plank"],
+        "pose_rule_id": None,
+    },
+    {
+        "name": "Reverse Lunge",
+        "difficulty": "intermediate",
+        "required_equipment": [],
+        "muscle_group": "legs",
+        "instructions": "Step one foot backward, lower back knee toward the floor keeping front shin vertical, then push through front heel to return.",
+        "substitutions": ["Bodyweight Squat"],
+        "pose_rule_id": None,
+    },
+    {
+        "name": "Dumbbell Goblet Squat",
+        "difficulty": "intermediate",
+        "required_equipment": ["dumbbells"],
+        "muscle_group": "legs",
+        "instructions": "Hold a dumbbell vertically at chest height, squat down with upright torso, and press back up.",
+        "substitutions": ["Bodyweight Squat"],
+        "pose_rule_id": "squat",
+    },
+    {
+        "name": "Dumbbell Bent-Over Row",
+        "difficulty": "intermediate",
+        "required_equipment": ["dumbbells"],
+        "muscle_group": "back",
+        "instructions": "Hinge at hips with a flat back, pull dumbbells toward lower ribs squeezing shoulder blades, and lower with control.",
+        "substitutions": ["Superman Hold"],
+        "pose_rule_id": None,
+    },
+    {
+        "name": "Resistance Band Pull-Apart",
+        "difficulty": "beginner",
+        "required_equipment": ["resistance_band"],
+        "muscle_group": "back_shoulders",
+        "instructions": "Hold band at shoulder height with straight arms and pull outward until band touches chest, then return slowly.",
+        "substitutions": ["Prone Y-T Raises"],
+        "pose_rule_id": None,
+    },
+]
+
+
+async def ensure_seed_catalogue(db: AsyncSession) -> None:
+    """Insert curated foods and exercises if tables are empty."""
+    existing_food = (await db.execute(select(FoodItem.id).limit(1))).scalar_one_or_none()
+    if existing_food is None:
+        for f in SEED_FOODS:
+            db.add(FoodItem(**f))
+
+    existing_ex = (await db.execute(select(ExerciseItem.id).limit(1))).scalar_one_or_none()
+    if existing_ex is None:
+        for e in SEED_EXERCISES:
+            db.add(ExerciseItem(**e))
+
+    if existing_food is None or existing_ex is None:
+        await db.commit()

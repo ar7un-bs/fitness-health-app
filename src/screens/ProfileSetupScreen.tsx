@@ -20,6 +20,7 @@ import {
 import { AnimatedThemeBackground } from '../components/AnimatedThemeBackground';
 import { ThemeToggleButton } from '../components/ThemeToggleButton';
 import { useAppContext } from '../context/AppContext';
+import { apiActivatePlan, apiGeneratePlan, apiUpdateProfile } from '../services/backendApi';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ProfileSetup'>;
 
@@ -256,7 +257,7 @@ export function ProfileSetupScreen({ navigation, route }: Props) {
     }
   };
 
-  const handleFinish = () => {
+  const handleFinish = async () => {
     const calorieBase =
       goal === 'Lose Weight' ? 1950 : goal === 'Build Muscle' ? 2450 : 2200;
 
@@ -269,6 +270,24 @@ export function ProfileSetupScreen({ navigation, route }: Props) {
       activityLevel,
       calorieGoal: calorieBase,
     });
+
+    try {
+      await apiUpdateProfile({
+        gender: gender.toLowerCase(),
+        age,
+        height_cm: Math.round(normalizedHeightCm),
+        weight_kg: Math.round(normalizedWeightKg),
+        goal: goal.toLowerCase().replace(' ', '_'),
+        activity_level: activityLevel.toLowerCase().replace(' ', '_'),
+        ai_consent: true,
+      });
+      const newPlan = await apiGeneratePlan();
+      if (newPlan?.id) {
+        await apiActivatePlan(newPlan.id);
+      }
+    } catch (e) {
+      console.log('Backend sync or plan generation note:', e);
+    }
 
     if (isEditing) {
       navigation.goBack();

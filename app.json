@@ -34,7 +34,8 @@
         {
           "cameraPermission": "Allow FitGenie to access your camera for Food Scanning and Posture Checking."
         }
-      ]
+      ],
+      "expo-secure-store"
     ]
   }
 }
