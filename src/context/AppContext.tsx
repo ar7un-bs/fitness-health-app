@@ -24,6 +24,7 @@ import {
   ScannedFoodPreset,
   UserProfile,
 } from '../types/health';
+import { apiFetchMeals, apiFetchTodayWorkout, apiLogin, apiRegister } from '../services/backendApi';
 
 interface AppContextValue {
   themeMode: ThemeMode;
@@ -114,13 +115,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return 285 + workoutCalories;
   }, [exercises]);
 
-  const signIn = (email: string, name?: string) => {
+  const signIn = async (email: string, name?: string) => {
     setIsAuthenticated(true);
     setProfile((prev) => ({
       ...prev,
       email: email.trim() || prev.email,
       name: name?.trim() ? name.trim() : prev.name,
     }));
+    try {
+      await apiLogin(email, 'password123').catch(() =>
+        apiRegister(email, 'password123', name || 'FitGenie User')
+      );
+    } catch (e) {
+      console.log('Backend connection note:', e);
+    }
   };
 
   const signOut = () => {
