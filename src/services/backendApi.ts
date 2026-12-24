@@ -1,6 +1,6 @@
 import * as SecureStore from 'expo-secure-store';
 
-const API_BASE = 'http://10.122.43.101:8000/api/v1';
+const API_BASE = 'http://localhost:8000/api/v1';
 const TOKEN_KEY = 'fitness_access_token';
 
 export class ApiError extends Error {
