@@ -1,7 +1,18 @@
 import * as SecureStore from 'expo-secure-store';
 
-const API_BASE = 'http://localhost:8000/api/v1';
+const configuredApiUrl = process.env.EXPO_PUBLIC_API_URL?.trim();
+const API_BASE = `${(configuredApiUrl || 'http://localhost:8000').replace(/\/+$/, '')}/api/v1`;
 const TOKEN_KEY = 'fitness_access_token';
+
+export interface AuthResponse {
+  user_id: string;
+  email: string;
+  full_name: string;
+  access_token: string;
+  token_type: string;
+  expires_at: string;
+  has_profile: boolean;
+}
 
 export class ApiError extends Error {
   status: number;
@@ -23,6 +34,17 @@ export async function clearStoredToken(): Promise<void> {
   await SecureStore.deleteItemAsync(TOKEN_KEY);
 }
 
+export async function apiLogout(): Promise<void> {
+  const token = await getStoredToken();
+  try {
+    if (token) {
+      await apiRequest<void>('/auth/logout', { method: 'POST' });
+    }
+  } finally {
+    await clearStoredToken();
+  }
+}
+
 export async function apiRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
   const token = await getStoredToken();
   const headers: Record<string, string> = {
@@ -39,15 +61,22 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}): Pr
   }
   const data = await resp.json().catch(() => ({}));
   if (!resp.ok) {
-    throw new ApiError(data.detail || `Request failed (${resp.status})`, resp.status);
+    const detail = data.detail;
+    const message =
+      typeof detail === 'string'
+        ? detail
+        : detail
+          ? JSON.stringify(detail)
+          : `Request failed (${resp.status})`;
+    throw new ApiError(message, resp.status);
   }
   return data as T;
 }
 
 // ----------------- API Endpoints -----------------
 
-export async function apiLogin(email: string, password: string) {
-  const data = await apiRequest<any>('/auth/login', {
+export async function apiLogin(email: string, password: string): Promise<AuthResponse> {
+  const data = await apiRequest<AuthResponse>('/auth/login', {
     method: 'POST',
     body: JSON.stringify({ email, password }),
   });
@@ -57,8 +86,8 @@ export async function apiLogin(email: string, password: string) {
   return data;
 }
 
-export async function apiRegister(email: string, password: string, fullName: string) {
-  const data = await apiRequest<any>('/auth/register', {
+export async function apiRegister(email: string, password: string, fullName: string): Promise<AuthResponse> {
+  const data = await apiRequest<AuthResponse>('/auth/register', {
     method: 'POST',
     body: JSON.stringify({
       email,
@@ -75,7 +104,7 @@ export async function apiRegister(email: string, password: string, fullName: str
 }
 
 export async function apiFetchProfile() {
-  return apiRequest<any>('/users/profile', { method: 'GET' });
+  return apiRequest<any>('/users/me', { method: 'GET' });
 }
 
 export async function apiUpdateProfile(profileData: any) {
@@ -86,7 +115,7 @@ export async function apiUpdateProfile(profileData: any) {
 }
 
 export async function apiFetchMetrics() {
-  return apiRequest<any>('/users/metrics', { method: 'GET' });
+  return apiRequest<any>('/metrics/summary', { method: 'GET' });
 }
 
 export async function apiGeneratePlan() {
@@ -116,6 +145,10 @@ export async function apiLogMeal(mealData: any) {
   });
 }
 
-export async function apiFetchWeeklyReview() {
-  return apiRequest<any>('/progress/weekly-review', { method: 'GET' });
+export async function apiFetchProgressSummary(days = 7) {
+  return apiRequest<any>(`/progress/summary?days=${days}`, { method: 'GET' });
+}
+
+export async function apiGenerateWeeklyReview() {
+  return apiRequest<any>('/reviews/generate', { method: 'POST' });
 }

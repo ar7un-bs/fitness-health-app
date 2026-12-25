@@ -145,10 +145,7 @@ async def delete_media_asset(
     if asset is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Media asset not found.")
 
-    try:
-        delete_object(asset.object_key)
-    except Exception:
-        pass
+    delete_object(asset.object_key)
     asset.deleted_at = datetime.now(timezone.utc)
     await db.commit()
     return None

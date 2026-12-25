@@ -1,4 +1,5 @@
 import asyncio
+import logging
 from datetime import datetime, timezone
 from sqlalchemy import select
 
@@ -6,7 +7,9 @@ from app.db.models import AnalysisJob, MediaAsset
 from app.db.session import AsyncSessionLocal
 from app.services.gemini_adapter import analyze_meal_file
 from app.services.pose_service import analyze_pose_video
-from app.services.storage import delete_object, get_local_file_path
+from app.services.storage import delete_object, materialize_object
+
+logger = logging.getLogger(__name__)
 
 
 async def process_one_job() -> bool:
@@ -33,19 +36,20 @@ async def process_one_job() -> bool:
             return True
 
         try:
-            file_path = get_local_file_path(asset.object_key)
-            if job.kind == "food":
-                res = analyze_meal_file(file_path, mime_type=asset.content_type)
-                job.status = "completed" if res.get("status") != "failed" else "failed"
-                job.result_json = res
-            elif job.kind == "posture":
-                res = analyze_pose_video(file_path, exercise_name=job.exercise_name or "squat")
-                job.status = "unable_to_assess" if res.get("status") == "unable_to_assess" else "completed"
-                job.result_json = res
-            else:
-                job.status = "failed"
-                job.error_code = "unsupported_job_kind"
+            with materialize_object(asset.object_key) as file_path:
+                if job.kind == "food":
+                    res = analyze_meal_file(file_path, mime_type=asset.content_type)
+                    job.status = "completed" if res.get("status") != "failed" else "failed"
+                    job.result_json = res
+                elif job.kind == "posture":
+                    res = analyze_pose_video(file_path, exercise_name=job.exercise_name or "squat")
+                    job.status = "unable_to_assess" if res.get("status") == "unable_to_assess" else "completed"
+                    job.result_json = res
+                else:
+                    job.status = "failed"
+                    job.error_code = "unsupported_job_kind"
         except Exception as exc:
+            logger.exception("Analysis job %s failed", job.id)
             job.status = "failed"
             job.error_code = "worker_exception"
             job.error_message = str(exc)
@@ -67,7 +71,8 @@ async def cleanup_expired_media() -> None:
             try:
                 delete_object(asset.object_key)
             except Exception:
-                pass
+                logger.exception("Could not delete expired media asset %s", asset.id)
+                continue
             asset.deleted_at = now
         if expired:
             await db.commit()

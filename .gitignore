@@ -32,9 +32,18 @@ yarn-error.*
 
 # local env files
 .env*.local
+/.env
+/backend/.env
 
 # typescript
 *.tsbuildinfo
+
+# Python backend
+/backend/.venv/
+/backend/local_storage/
+/backend/__pycache__/
+/backend/**/__pycache__/
+/backend/*.db
 
 # generated native folders
 /ios

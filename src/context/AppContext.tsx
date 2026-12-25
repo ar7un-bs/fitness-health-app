@@ -18,13 +18,23 @@ import {
   ThemePalette,
 } from '../theme/colors';
 import {
+  ActivityLevel,
   ExerciseItem,
+  FitnessGoal,
   MealCategory,
   MealItem,
   ScannedFoodPreset,
   UserProfile,
 } from '../types/health';
-import { apiFetchMeals, apiFetchTodayWorkout, apiLogin, apiRegister } from '../services/backendApi';
+import {
+  apiLogin,
+  apiLogout,
+  apiFetchMetrics,
+  apiFetchProfile,
+  apiRegister,
+  clearStoredToken,
+  type AuthResponse,
+} from '../services/backendApi';
 
 interface AppContextValue {
   themeMode: ThemeMode;
@@ -33,6 +43,7 @@ interface AppContextValue {
   toggleTheme: () => void;
   setThemeMode: (mode: ThemeMode) => void;
   isAuthenticated: boolean;
+  isDemoSession: boolean;
   profile: UserProfile;
   stepsToday: number;
   activeCaloriesBurned: number;
@@ -40,7 +51,13 @@ interface AppContextValue {
   waterLog: { id: string; amountMl: number; time: string }[];
   meals: MealItem[];
   exercises: ExerciseItem[];
-  signIn: (email: string, name?: string) => void;
+  authenticate: (
+    email: string,
+    password: string,
+    mode: 'login' | 'register',
+    fullName?: string
+  ) => Promise<AuthResponse>;
+  startDemo: () => Promise<void>;
   signOut: () => void;
   updateProfile: (updates: Partial<UserProfile>) => void;
   addWater: (deltaMl: number) => void;
@@ -73,6 +90,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   ).current;
 
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [isDemoSession, setIsDemoSession] = useState(false);
   const [profile, setProfile] = useState<UserProfile>(DEFAULT_USER_PROFILE);
   const [stepsToday] = useState(8420);
   const [waterMl, setWaterMl] = useState(2000);
@@ -115,24 +133,83 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return 285 + workoutCalories;
   }, [exercises]);
 
-  const signIn = async (email: string, name?: string) => {
-    setIsAuthenticated(true);
-    setProfile((prev) => ({
-      ...prev,
-      email: email.trim() || prev.email,
-      name: name?.trim() ? name.trim() : prev.name,
-    }));
-    try {
-      await apiLogin(email, 'password123').catch(() =>
-        apiRegister(email, 'password123', name || 'FitGenie User')
-      );
-    } catch (e) {
-      console.log('Backend connection note:', e);
+  const authenticate = async (
+    email: string,
+    password: string,
+    mode: 'login' | 'register',
+    fullName?: string
+  ) => {
+    const response =
+      mode === 'register'
+        ? await apiRegister(email, password, fullName || '')
+        : await apiLogin(email, password);
+    if (response.has_profile) {
+      const [account, metrics] = await Promise.all([
+        apiFetchProfile(),
+        apiFetchMetrics(),
+      ]);
+      const savedProfile = account.profile;
+      if (savedProfile) {
+        const gender: UserProfile['gender'] =
+          savedProfile.gender === 'male'
+            ? 'Male'
+            : savedProfile.gender === 'female'
+              ? 'Female'
+              : 'Other';
+        const goal: FitnessGoal =
+          savedProfile.goal_type === 'fat_loss'
+            ? 'Lose Weight'
+            : savedProfile.goal_type === 'muscle_gain'
+              ? 'Build Muscle'
+              : savedProfile.goal_type === 'posture_mobility'
+                ? 'Posture & Mobility'
+                : 'Improve Endurance';
+        const activityLevel: ActivityLevel =
+          savedProfile.activity_level === 'very_active'
+            ? 'Athlete'
+            : savedProfile.activity_level === 'active'
+              ? 'Active'
+              : savedProfile.activity_level === 'sedentary'
+                ? 'Sedentary'
+                : 'Moderate';
+        setProfile((prev) => ({
+          ...prev,
+          name: response.full_name,
+          email: response.email,
+          gender,
+          age: savedProfile.age,
+          heightCm: savedProfile.height_cm,
+          weightKg: savedProfile.weight_kg,
+          goal,
+          activityLevel,
+          calorieGoal: metrics.daily_calorie_target ?? prev.calorieGoal,
+          waterGoalMl: metrics.water_target_ml ?? prev.waterGoalMl,
+        }));
+      }
+    } else {
+      setProfile((prev) => ({
+        ...prev,
+        email: response.email,
+        name: response.full_name,
+      }));
     }
+    setIsAuthenticated(true);
+    setIsDemoSession(false);
+    return response;
+  };
+
+  const startDemo = async () => {
+    await clearStoredToken();
+    setIsAuthenticated(true);
+    setIsDemoSession(true);
   };
 
   const signOut = () => {
     setIsAuthenticated(false);
+    setIsDemoSession(false);
+    void apiLogout().catch((error: unknown) => {
+      console.error('Backend logout failed; local session was cleared.', error);
+    });
   };
 
   const updateProfile = (updates: Partial<UserProfile>) => {
@@ -202,6 +279,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       toggleTheme,
       setThemeMode,
       isAuthenticated,
+      isDemoSession,
       profile,
       stepsToday,
       activeCaloriesBurned,
@@ -209,7 +287,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       waterLog,
       meals,
       exercises,
-      signIn,
+      authenticate,
+      startDemo,
       signOut,
       updateProfile,
       addWater,
@@ -223,6 +302,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       theme,
       themeAnim,
       isAuthenticated,
+      isDemoSession,
       profile,
       stepsToday,
       activeCaloriesBurned,
@@ -230,6 +310,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       waterLog,
       meals,
       exercises,
+      authenticate,
+      startDemo,
+      signOut,
+      updateProfile,
+      addWater,
+      toggleMealCompleted,
+      addCustomMeal,
+      addScannedFood,
+      toggleExerciseCompleted,
     ]
   );
 

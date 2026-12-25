@@ -129,10 +129,7 @@ async def delete_account(user: User = Depends(get_current_user), db: AsyncSessio
     # Clean up stored media objects
     assets = (await db.execute(select(MediaAsset).where(MediaAsset.user_id == user.id))).scalars().all()
     for asset in assets:
-        try:
-            delete_object(asset.object_key)
-        except Exception:
-            pass
+        delete_object(asset.object_key)
 
     # Revoke sessions and delete user (cascades linked records)
     await db.execute(update(AuthSession).where(AuthSession.user_id == user.id).values(revoked_at=user.created_at))

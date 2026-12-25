@@ -11,6 +11,8 @@ ACTIVITY_FACTORS: dict[str, float] = {
 GOAL_CALORIE_DELTA: dict[str, int] = {
     "fat_loss": -400,
     "muscle_gain": 300,
+    "improve_endurance": 0,
+    "posture_mobility": 0,
     "general_fitness": 0,
     "maintenance": 0,
 }

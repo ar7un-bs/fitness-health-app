@@ -49,6 +49,29 @@ def test_metrics_safety_exclusion():
     assert res.daily_calorie_target is None
 
 
+def test_non_calorie_goals_use_maintenance_calorie_targets():
+    for goal_type in ("improve_endurance", "posture_mobility"):
+        res = compute_health_metrics(
+            age=25,
+            gender="female",
+            height_cm=165.0,
+            weight_kg=60.0,
+            activity_level="moderate",
+            goal_type=goal_type,
+            safety_flags=[],
+        )
+        baseline = compute_health_metrics(
+            age=25,
+            gender="female",
+            height_cm=165.0,
+            weight_kg=60.0,
+            activity_level="moderate",
+            goal_type="general_fitness",
+            safety_flags=[],
+        )
+        assert res.daily_calorie_target == baseline.daily_calorie_target
+
+
 def test_planner_respects_allergies_and_equipment():
     profile = UserProfile(
         user_id="u1",

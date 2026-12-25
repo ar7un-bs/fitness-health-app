@@ -16,4 +16,40 @@ services:
       - key: GEMINI_MODEL
         value: gemini-2.5-flash
       - key: STORAGE_BACKEND
-        value: local
+        value: r2
+      - key: R2_ENDPOINT_URL
+        sync: false
+      - key: R2_ACCESS_KEY_ID
+        sync: false
+      - key: R2_SECRET_ACCESS_KEY
+        sync: false
+      - key: R2_BUCKET_NAME
+        value: fitness-media
+      - key: MEDIA_TTL_HOURS
+        value: "24"
+  - type: worker
+    name: fitgenie-worker
+    env: docker
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    dockerCommand: python -m worker.main
+    plan: starter
+    envVars:
+      - key: DATABASE_URL
+        sync: false # Use the same PostgreSQL asyncpg URL as the API service
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-2.5-flash
+      - key: STORAGE_BACKEND
+        value: r2
+      - key: R2_ENDPOINT_URL
+        sync: false
+      - key: R2_ACCESS_KEY_ID
+        sync: false
+      - key: R2_SECRET_ACCESS_KEY
+        sync: false
+      - key: R2_BUCKET_NAME
+        value: fitness-media
+      - key: MEDIA_TTL_HOURS
+        value: "24"

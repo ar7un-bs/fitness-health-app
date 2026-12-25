@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Alert,
   Animated,
   StyleSheet,
   Text,
@@ -20,7 +21,12 @@ import {
 import { AnimatedThemeBackground } from '../components/AnimatedThemeBackground';
 import { ThemeToggleButton } from '../components/ThemeToggleButton';
 import { useAppContext } from '../context/AppContext';
-import { apiActivatePlan, apiGeneratePlan, apiUpdateProfile } from '../services/backendApi';
+import {
+  ApiError,
+  apiActivatePlan,
+  apiGeneratePlan,
+  apiUpdateProfile,
+} from '../services/backendApi';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ProfileSetup'>;
 
@@ -99,7 +105,7 @@ const WEIGHT_UNITS: WheelOption<'kg' | 'lbs'>[] = [
 ];
 
 export function ProfileSetupScreen({ navigation, route }: Props) {
-  const { theme, profile, updateProfile } = useAppContext();
+  const { theme, profile, updateProfile, isDemoSession } = useAppContext();
   const isEditing = route.params?.isEditing ?? false;
 
   const [step, setStep] = useState(0);
@@ -261,6 +267,43 @@ export function ProfileSetupScreen({ navigation, route }: Props) {
     const calorieBase =
       goal === 'Lose Weight' ? 1950 : goal === 'Build Muscle' ? 2450 : 2200;
 
+    if (!isDemoSession) {
+      try {
+        await apiUpdateProfile({
+          gender: gender === 'Other' ? 'opt_out' : gender.toLowerCase(),
+          age,
+          height_cm: Math.round(normalizedHeightCm),
+          weight_kg: Math.round(normalizedWeightKg),
+          goal_type:
+            goal === 'Lose Weight'
+              ? 'fat_loss'
+              : goal === 'Build Muscle'
+                ? 'muscle_gain'
+                : goal === 'Improve Endurance'
+                  ? 'improve_endurance'
+                  : 'posture_mobility',
+          activity_level:
+            activityLevel === 'Athlete'
+              ? 'very_active'
+              : activityLevel.toLowerCase(),
+          workout_level: 'beginner',
+          ai_consent: true,
+        });
+        const newPlan = await apiGeneratePlan();
+        if (newPlan?.id) {
+          await apiActivatePlan(newPlan.id);
+        }
+      } catch (syncError) {
+        Alert.alert(
+          'Could not save your profile',
+          syncError instanceof ApiError
+            ? syncError.message
+            : 'Could not reach the backend. Check the API URL and try again.'
+        );
+        return;
+      }
+    }
+
     updateProfile({
       gender,
       age,
@@ -270,24 +313,6 @@ export function ProfileSetupScreen({ navigation, route }: Props) {
       activityLevel,
       calorieGoal: calorieBase,
     });
-
-    try {
-      await apiUpdateProfile({
-        gender: gender.toLowerCase(),
-        age,
-        height_cm: Math.round(normalizedHeightCm),
-        weight_kg: Math.round(normalizedWeightKg),
-        goal: goal.toLowerCase().replace(' ', '_'),
-        activity_level: activityLevel.toLowerCase().replace(' ', '_'),
-        ai_consent: true,
-      });
-      const newPlan = await apiGeneratePlan();
-      if (newPlan?.id) {
-        await apiActivatePlan(newPlan.id);
-      }
-    } catch (e) {
-      console.log('Backend sync or plan generation note:', e);
-    }
 
     if (isEditing) {
       navigation.goBack();

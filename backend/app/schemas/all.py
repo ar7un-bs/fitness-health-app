@@ -34,7 +34,14 @@ class ProfileUpsertRequest(BaseModel):
     height_cm: float = Field(ge=100.0, le=250.0)
     weight_kg: float = Field(ge=30.0, le=300.0)
     activity_level: Literal["sedentary", "light", "moderate", "active", "very_active"] = "moderate"
-    goal_type: Literal["fat_loss", "muscle_gain", "general_fitness", "maintenance"] = "general_fitness"
+    goal_type: Literal[
+        "fat_loss",
+        "muscle_gain",
+        "improve_endurance",
+        "posture_mobility",
+        "general_fitness",
+        "maintenance",
+    ] = "general_fitness"
     workout_level: Literal["beginner", "intermediate", "advanced"] = "beginner"
     dietary_prefs: dict = Field(default_factory=dict)
     restrictions: list[str] = Field(default_factory=list)

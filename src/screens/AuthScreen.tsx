@@ -15,11 +15,12 @@ import { RADIUS, SPACING } from '../theme/colors';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { useAppContext } from '../context/AppContext';
+import { ApiError } from '../services/backendApi';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Auth'>;
 
 export function AuthScreen({ navigation, route }: Props) {
-  const { theme, signIn } = useAppContext();
+  const { theme, authenticate, startDemo } = useAppContext();
   const [mode, setMode] = useState<'login' | 'register'>(
     route.params?.initialMode ?? 'login'
   );
@@ -28,14 +29,19 @@ export function AuthScreen({ navigation, route }: Props) {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (!email.trim().includes('@')) {
       setError('Please enter a valid email address.');
       return;
     }
-    if (password.trim().length < 6) {
-      setError('Password must be at least 6 characters.');
+    if (password.length < (mode === 'register' ? 8 : 1)) {
+      setError(
+        mode === 'register'
+          ? 'Password must be at least 8 characters.'
+          : 'Please enter your password.'
+      );
       return;
     }
     if (mode === 'register' && !fullName.trim()) {
@@ -43,8 +49,28 @@ export function AuthScreen({ navigation, route }: Props) {
       return;
     }
     setError(null);
-    signIn(email, mode === 'register' ? fullName : undefined);
-    navigation.replace('ProfileSetup', { isEditing: false });
+    setIsSubmitting(true);
+    try {
+      const response = await authenticate(
+        email.trim(),
+        password,
+        mode,
+        fullName.trim()
+      );
+      if (mode === 'login' && response.has_profile) {
+        navigation.replace('MainTabs');
+      } else {
+        navigation.replace('ProfileSetup', { isEditing: false });
+      }
+    } catch (authError) {
+      setError(
+        authError instanceof ApiError
+          ? authError.message
+          : 'Could not reach the server. Check your connection and API URL.'
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -54,9 +80,13 @@ export function AuthScreen({ navigation, route }: Props) {
       showThemeToggle
       rightElement={
         <TouchableOpacity
-          onPress={() => {
-            signIn('demo@vitalpulse.app', 'Arjun Nair');
-            navigation.replace('ProfileSetup', { isEditing: false });
+          onPress={async () => {
+            try {
+              await startDemo();
+              navigation.replace('ProfileSetup', { isEditing: false });
+            } catch {
+              setError('Could not start demo mode on this device.');
+            }
           }}
           style={[styles.demoChip, { backgroundColor: theme.contrastBg }]}
         >
@@ -178,12 +208,18 @@ export function AuthScreen({ navigation, route }: Props) {
           ) : null}
 
           <TouchableOpacity
-            style={[styles.submitBtn, { backgroundColor: theme.accent }]}
+            style={[
+              styles.submitBtn,
+              { backgroundColor: theme.accent, opacity: isSubmitting ? 0.6 : 1 },
+            ]}
             onPress={handleSubmit}
+            disabled={isSubmitting}
             activeOpacity={0.88}
           >
             <Text style={[styles.submitText, { color: theme.onAccent }]}>
-              {mode === 'login'
+              {isSubmitting
+                ? 'Please wait...'
+                : mode === 'login'
                 ? 'Sign In to Dashboard'
                 : 'Continue to Profile Setup'}
             </Text>
@@ -191,41 +227,6 @@ export function AuthScreen({ navigation, route }: Props) {
           </TouchableOpacity>
         </View>
 
-        <View style={styles.dividerRow}>
-          <View style={[styles.dividerLine, { backgroundColor: theme.border }]} />
-          <Text style={[styles.dividerText, { color: theme.textMuted }]}>
-            OR CONTINUE WITH
-          </Text>
-          <View style={[styles.dividerLine, { backgroundColor: theme.border }]} />
-        </View>
-
-        <View style={styles.socialRow}>
-          {[
-            { label: 'Google', icon: 'logo-google' as const },
-          ].map((provider) => (
-            <TouchableOpacity
-              key={provider.label}
-              style={[
-                styles.socialBtn,
-                { backgroundColor: theme.surface, borderColor: theme.border },
-              ]}
-              onPress={() => {
-                signIn(email, fullName);
-                navigation.replace('ProfileSetup', { isEditing: false });
-              }}
-              activeOpacity={0.8}
-            >
-              <Ionicons
-                name={provider.icon}
-                size={18}
-                color={theme.textPrimary}
-              />
-              <Text style={[styles.socialText, { color: theme.textPrimary }]}>
-                {provider.label}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </View>
       </KeyboardAvoidingView>
     </ScreenContainer>
   );
@@ -292,38 +293,5 @@ const styles = StyleSheet.create({
   submitText: {
     fontSize: 15,
     fontWeight: '800',
-  },
-  dividerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.md,
-    marginVertical: SPACING.xl,
-  },
-  dividerLine: {
-    flex: 1,
-    height: 1,
-  },
-  dividerText: {
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 0.8,
-  },
-  socialRow: {
-    flexDirection: 'row',
-    gap: SPACING.md,
-  },
-  socialBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    height: 50,
-    borderRadius: RADIUS.pill,
-    borderWidth: 1,
-  },
-  socialText: {
-    fontSize: 14,
-    fontWeight: '700',
   },
 });
