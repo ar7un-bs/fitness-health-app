@@ -1,31 +1,66 @@
-import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { useState } from 'react';
+import { Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { RootStackParamList } from '../types/navigation';
 import { RADIUS, SPACING } from '../theme/colors';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { RingProgress } from '../components/RingProgress';
-import { SLEEP_STAGES } from '../data/mockData';
 import { useAppContext } from '../context/AppContext';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'WaterSleep'>;
 
-export function WaterSleepScreen({ navigation }: Props) {
-  const { theme, profile, waterMl, waterLog, addWater } = useAppContext();
-  const waterProgress = Math.min(1, waterMl / profile.waterGoalMl);
+const SLEEP_PRESETS = [6.0, 7.0, 7.5, 8.0, 9.0] as const;
 
-  const stageColorMap = {
-    accent: theme.accent,
-    contrast: theme.barMuted,
-    secondary: theme.textSecondary,
-    muted: theme.surfaceAlt,
-  } as const;
+export function WaterSleepScreen({ navigation }: Props) {
+  const {
+    theme,
+    profile,
+    waterMl,
+    waterLog,
+    sleepHours,
+    addWater,
+    logSleep,
+  } = useAppContext();
+
+  const [draftSleep, setDraftSleep] = useState<number>(sleepHours);
+  const [savingSleep, setSavingSleep] = useState(false);
+  const [sleepSaved, setSleepSaved] = useState(false);
+
+  const waterProgress = Math.min(
+    1,
+    waterMl / Math.max(1, profile.waterGoalMl)
+  );
+  const sleepProgress = Math.min(
+    1,
+    sleepHours / Math.max(1, profile.sleepGoalHours)
+  );
+
+  const handleWater = async (delta: number) => {
+    try {
+      await addWater(delta);
+    } catch {
+      Alert.alert('Hydration Sync Failed', 'Could not update water log.');
+    }
+  };
+
+  const handleSaveSleep = async () => {
+    setSavingSleep(true);
+    setSleepSaved(false);
+    try {
+      await logSleep(draftSleep);
+      setSleepSaved(true);
+    } catch {
+      Alert.alert('Sleep Sync Failed', 'Could not log sleep hours.');
+    } finally {
+      setSavingSleep(false);
+    }
+  };
 
   return (
     <ScreenContainer
       title="Water & Sleep"
-      subtitle="Daily hydration & restorative sleep stages"
+      subtitle="Daily hydration & sleep recovery logs"
       onBack={() => navigation.goBack()}
       showThemeToggle
     >
@@ -76,7 +111,7 @@ export function WaterSleepScreen({ navigation }: Props) {
             <View style={styles.btnGrid}>
               <TouchableOpacity
                 style={[styles.addWaterBtn, { backgroundColor: theme.accent }]}
-                onPress={() => addWater(250)}
+                onPress={() => handleWater(250)}
               >
                 <Text
                   style={[styles.addWaterText, { color: theme.onAccent }]}
@@ -89,7 +124,7 @@ export function WaterSleepScreen({ navigation }: Props) {
                   styles.addWaterBtn,
                   { backgroundColor: theme.contrastBg },
                 ]}
-                onPress={() => addWater(500)}
+                onPress={() => handleWater(500)}
               >
                 <Text
                   style={[styles.addWaterText, { color: theme.onContrast }]}
@@ -100,17 +135,17 @@ export function WaterSleepScreen({ navigation }: Props) {
             </View>
             <TouchableOpacity
               style={[styles.undoBtn, { backgroundColor: theme.surfaceAlt }]}
-              onPress={() => addWater(-250)}
+              onPress={() => handleWater(-250)}
             >
               <Text style={[styles.undoText, { color: theme.textSecondary }]}>
-                -250 ml adjustment
+                Undo last entry
               </Text>
             </TouchableOpacity>
           </View>
         </View>
 
         <View style={styles.logStrip}>
-          {waterLog.slice(0, 4).map((entry) => (
+          {waterLog.slice(0, 6).map((entry) => (
             <View
               key={entry.id}
               style={[
@@ -138,66 +173,102 @@ export function WaterSleepScreen({ navigation }: Props) {
         <View style={styles.cardHeader}>
           <View>
             <Text style={[styles.cardTitle, { color: theme.textPrimary }]}>
-              Sleep Analysis
+              Sleep Log
             </Text>
             <Text style={[styles.cardSub, { color: theme.textSecondary }]}>
-              11:18 PM → 07:00 AM • 7h 42m
+              Target {profile.sleepGoalHours} hrs / night
             </Text>
           </View>
           <View style={[styles.badge, { backgroundColor: theme.contrastBg }]}>
             <Ionicons name="moon" size={13} color={theme.onContrast} />
             <Text style={[styles.badgeText, { color: theme.onContrast }]}>
-              Score 88
+              {Math.round(sleepProgress * 100)}%
             </Text>
           </View>
         </View>
 
-        <View style={styles.stackedBar}>
-          {SLEEP_STAGES.map((stage) => (
-            <View
-              key={stage.label}
-              style={{
-                flex: stage.pct,
-                backgroundColor: stageColorMap[stage.shade],
-                height: '100%',
-              }}
-            />
-          ))}
+        <View style={styles.sleepStepperRow}>
+          <TouchableOpacity
+            style={[styles.stepBtn, { backgroundColor: theme.surfaceAlt }]}
+            onPress={() => {
+              setDraftSleep((h) => Math.max(2, Number((h - 0.5).toFixed(1))));
+              setSleepSaved(false);
+            }}
+          >
+            <Ionicons name="remove" size={18} color={theme.textPrimary} />
+          </TouchableOpacity>
+
+          <View style={styles.sleepCenter}>
+            <Text style={[styles.sleepBigVal, { color: theme.textPrimary }]}>
+              {draftSleep.toFixed(1)} hrs
+            </Text>
+            <Text style={[styles.sleepLoggedSub, { color: theme.textSecondary }]}>
+              Logged today: {sleepHours.toFixed(1)} hrs
+            </Text>
+          </View>
+
+          <TouchableOpacity
+            style={[styles.stepBtn, { backgroundColor: theme.surfaceAlt }]}
+            onPress={() => {
+              setDraftSleep((h) => Math.min(14, Number((h + 0.5).toFixed(1))));
+              setSleepSaved(false);
+            }}
+          >
+            <Ionicons name="add" size={18} color={theme.textPrimary} />
+          </TouchableOpacity>
         </View>
 
-        <View style={styles.stagesGrid}>
-          {SLEEP_STAGES.map((stage) => (
-            <View
-              key={stage.label}
-              style={[
-                styles.stageCard,
-                { backgroundColor: theme.bgElevated, borderColor: theme.border },
-              ]}
-            >
-              <View style={styles.stageTop}>
-                <View
-                  style={[
-                    styles.stageDot,
-                    { backgroundColor: stageColorMap[stage.shade] },
-                  ]}
-                />
-                <Text
-                  style={[styles.stageName, { color: theme.textSecondary }]}
-                >
-                  {stage.label}
-                </Text>
-              </View>
-              <Text
-                style={[styles.stageDuration, { color: theme.textPrimary }]}
+        <View style={styles.presetRow}>
+          {SLEEP_PRESETS.map((hr) => {
+            const active = draftSleep === hr;
+            return (
+              <TouchableOpacity
+                key={hr}
+                style={[
+                  styles.presetChip,
+                  {
+                    backgroundColor: active
+                      ? theme.contrastBg
+                      : theme.bgElevated,
+                    borderColor: active ? theme.contrastBg : theme.border,
+                  },
+                ]}
+                onPress={() => {
+                  setDraftSleep(hr);
+                  setSleepSaved(false);
+                }}
               >
-                {stage.duration}
-              </Text>
-              <Text style={[styles.stagePct, { color: theme.textMuted }]}>
-                {stage.pct}% of night
-              </Text>
-            </View>
-          ))}
+                <Text
+                  style={[
+                    styles.presetText,
+                    { color: active ? theme.onContrast : theme.textSecondary },
+                  ]}
+                >
+                  {hr}h
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
         </View>
+
+        <TouchableOpacity
+          style={[
+            styles.saveSleepBtn,
+            { backgroundColor: theme.accent, opacity: savingSleep ? 0.7 : 1 },
+          ]}
+          onPress={handleSaveSleep}
+          disabled={savingSleep}
+        >
+          <Text style={[styles.saveSleepText, { color: theme.onAccent }]}>
+            {savingSleep ? 'Saving Sleep...' : 'Log Sleep Duration'}
+          </Text>
+        </TouchableOpacity>
+
+        {sleepSaved ? (
+          <Text style={[styles.savedNote, { color: theme.accent }]}>
+            Sleep duration synced to your habit log.
+          </Text>
+        ) : null}
       </View>
     </ScreenContainer>
   );
@@ -293,45 +364,58 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   logTime: { fontSize: 10 },
-  stackedBar: {
-    height: 14,
-    borderRadius: 7,
-    overflow: 'hidden',
-    flexDirection: 'row',
-    gap: 2,
-  },
-  stagesGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: SPACING.sm,
-  },
-  stageCard: {
-    width: '48.5%',
-    borderRadius: RADIUS.md,
-    borderWidth: 1,
-    padding: SPACING.md,
-  },
-  stageTop: {
+  sleepStepperRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    justifyContent: 'space-between',
+    paddingHorizontal: SPACING.sm,
   },
-  stageDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
+  stepBtn: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  stageName: {
+  sleepCenter: {
+    alignItems: 'center',
+  },
+  sleepBigVal: {
+    fontSize: 28,
+    fontWeight: '800',
+    letterSpacing: -0.6,
+  },
+  sleepLoggedSub: {
+    fontSize: 12,
+    marginTop: 2,
+  },
+  presetRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  presetChip: {
+    flex: 1,
+    borderRadius: RADIUS.pill,
+    borderWidth: 1,
+    paddingVertical: 8,
+    alignItems: 'center',
+  },
+  presetText: {
     fontSize: 12,
     fontWeight: '700',
   },
-  stageDuration: {
-    fontSize: 17,
-    fontWeight: '800',
-    marginTop: 6,
+  saveSleepBtn: {
+    borderRadius: RADIUS.pill,
+    paddingVertical: 13,
+    alignItems: 'center',
   },
-  stagePct: {
-    fontSize: 11,
-    marginTop: 2,
+  saveSleepText: {
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  savedNote: {
+    fontSize: 12,
+    fontWeight: '700',
+    textAlign: 'center',
   },
 });

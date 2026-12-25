@@ -1,10 +1,24 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { CompositeNavigationProp, useNavigation } from '@react-navigation/native';
+import { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
-import { WorkoutCategory } from '../types/health';
+import { MainTabParamList, RootStackParamList } from '../types/navigation';
+import { ExerciseItem, WorkoutCategory } from '../types/health';
 import { RADIUS, SPACING } from '../theme/colors';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { useAppContext } from '../context/AppContext';
+import {
+  apiLogWorkoutSession,
+  makeRequestId,
+  todayIsoDate,
+} from '../services/backendApi';
+
+type WorkoutNavProp = CompositeNavigationProp<
+  BottomTabNavigationProp<MainTabParamList, 'WorkoutPlan'>,
+  NativeStackNavigationProp<RootStackParamList>
+>;
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
 const CATEGORIES: ('All' | WorkoutCategory)[] = [
@@ -16,11 +30,27 @@ const CATEGORIES: ('All' | WorkoutCategory)[] = [
 ];
 
 export function WorkoutPlanScreen() {
-  const { theme, exercises, toggleExerciseCompleted } = useAppContext();
-  const [selectedDay, setSelectedDay] = useState<(typeof DAYS)[number]>('Thu');
+  const navigation = useNavigation<WorkoutNavProp>();
+  const {
+    theme,
+    isDemoSession,
+    activePlan,
+    exercises,
+    toggleExerciseCompleted,
+    syncAllFromBackend,
+  } = useAppContext();
+
+  const todayIndex = useMemo(() => {
+    const jsDay = new Date().getDay();
+    return jsDay === 0 ? 6 : jsDay - 1;
+  }, []);
+
+  const [selectedDayIdx, setSelectedDayIdx] = useState(todayIndex);
   const [category, setCategory] = useState<'All' | WorkoutCategory>('All');
   const [timerActive, setTimerActive] = useState(false);
-  const [seconds, setSeconds] = useState(1420);
+  const [seconds, setSeconds] = useState(0);
+  const [isSavingSession, setIsSavingSession] = useState(false);
+  const [savedBanner, setSavedBanner] = useState(false);
 
   useEffect(() => {
     if (!timerActive) return;
@@ -38,27 +68,102 @@ export function WorkoutPlanScreen() {
     return `${mins}:${secs}`;
   }, [seconds]);
 
+  const selectedPlanDay = useMemo(() => {
+    if (!activePlan?.plan_json?.days) return null;
+    return (
+      activePlan.plan_json.days.find((d) => d.day_index === selectedDayIdx) ||
+      null
+    );
+  }, [activePlan, selectedDayIdx]);
+
+  const dayExercises: ExerciseItem[] = useMemo(() => {
+    if (selectedDayIdx === todayIndex || !selectedPlanDay) {
+      return exercises;
+    }
+    return (selectedPlanDay.workout || []).map((w, idx) => ({
+      id: `${selectedDayIdx}-${w.exercise_id || idx}`,
+      exerciseId: w.exercise_id,
+      name: w.name,
+      category: 'Strength',
+      targetMuscle: 'Planned Exercise',
+      setsReps: `${w.sets} sets × ${w.reps} reps`,
+      sets: w.sets,
+      reps: w.reps,
+      restSec: w.rest_sec,
+      instructions: w.instructions,
+      poseRuleId: w.pose_rule_id ?? null,
+      durationMin: 8,
+      calories: 65,
+      completed: false,
+    }));
+  }, [exercises, selectedDayIdx, selectedPlanDay, todayIndex]);
+
   const filtered = useMemo(
     () =>
       category === 'All'
-        ? exercises
-        : exercises.filter((e) => e.category === category),
-    [category, exercises]
+        ? dayExercises
+        : dayExercises.filter((e) => e.category === category),
+    [category, dayExercises]
   );
 
-  const completedCount = exercises.filter((e) => e.completed).length;
-  const pct = Math.round((completedCount / Math.max(1, exercises.length)) * 100);
+  const completedCount = dayExercises.filter((e) => e.completed).length;
+  const pct =
+    dayExercises.length === 0
+      ? 0
+      : Math.round((completedCount / dayExercises.length) * 100);
+
+  const handleSaveSession = async () => {
+    const completedItems = exercises.filter((e) => e.completed);
+    if (completedItems.length === 0) {
+      Alert.alert(
+        'Select Exercises',
+        'Check at least one completed exercise before saving your workout session.'
+      );
+      return;
+    }
+    if (isDemoSession) {
+      setSavedBanner(true);
+      return;
+    }
+    setIsSavingSession(true);
+    setSavedBanner(false);
+    try {
+      await apiLogWorkoutSession({
+        plan_id: activePlan?.id ?? null,
+        log_date: todayIsoDate(),
+        status:
+          completedItems.length === exercises.length ? 'completed' : 'partial',
+        request_id: makeRequestId('workout'),
+        notes: `Timer ${formattedTime}`,
+        sets: completedItems.map((ex, i) => ({
+          exercise_id: ex.exerciseId ?? null,
+          exercise_name: ex.name,
+          set_number: i + 1,
+          reps: ex.reps ?? 10,
+          duration_sec: seconds > 0 ? Math.round(seconds / completedItems.length) : 60,
+          effort: 7,
+          skipped: false,
+        })),
+      });
+      setSavedBanner(true);
+      await syncAllFromBackend();
+    } catch {
+      Alert.alert('Save Failed', 'Could not save workout session to backend.');
+    } finally {
+      setIsSavingSession(false);
+    }
+  };
 
   return (
     <ScreenContainer
       title="Workout Plan"
-      subtitle="Training split & live session timer"
+      subtitle="7-day split & live session tracking"
       hasFloatingDock
       showThemeToggle
     >
       <View style={styles.daysRow}>
-        {DAYS.map((day) => {
-          const active = day === selectedDay;
+        {DAYS.map((day, idx) => {
+          const active = idx === selectedDayIdx;
           return (
             <TouchableOpacity
               key={day}
@@ -69,7 +174,7 @@ export function WorkoutPlanScreen() {
                   borderColor: active ? theme.accent : theme.border,
                 },
               ]}
-              onPress={() => setSelectedDay(day)}
+              onPress={() => setSelectedDayIdx(idx)}
             >
               <Text
                 style={[
@@ -91,12 +196,17 @@ export function WorkoutPlanScreen() {
         ]}
       >
         <View style={styles.sessionTop}>
-          <View>
+          <View style={{ flex: 1 }}>
             <Text style={[styles.sessionEyebrow, { color: theme.textSecondary }]}>
-              {selectedDay.toUpperCase()} • FOCUS SESSION
+              {DAYS[selectedDayIdx].toUpperCase()} •{' '}
+              {selectedPlanDay?.is_rest_day ? 'RECOVERY DAY' : 'TRAINING SESSION'}
             </Text>
             <Text style={[styles.sessionTitle, { color: theme.textPrimary }]}>
-              Upper Body & Conditioning
+              {selectedPlanDay?.is_rest_day
+                ? 'Active Recovery & Mobility'
+                : activePlan
+                  ? 'Personalized Daily Split'
+                  : 'Upper Body & Conditioning'}
             </Text>
           </View>
           <View
@@ -153,83 +263,167 @@ export function WorkoutPlanScreen() {
         </View>
       </View>
 
-      <View style={styles.filterRow}>
-        {CATEGORIES.map((cat) => {
-          const active = cat === category;
-          return (
-            <TouchableOpacity
-              key={cat}
-              style={[
-                styles.filterChip,
-                {
-                  backgroundColor: active ? theme.contrastBg : theme.surface,
-                  borderColor: active ? theme.contrastBg : theme.border,
-                },
-              ]}
-              onPress={() => setCategory(cat)}
-            >
-              <Text
+      {selectedDayIdx === todayIndex ? (
+        <View style={styles.filterRow}>
+          {CATEGORIES.map((cat) => {
+            const active = cat === category;
+            return (
+              <TouchableOpacity
+                key={cat}
                 style={[
-                  styles.filterText,
-                  { color: active ? theme.onContrast : theme.textSecondary },
+                  styles.filterChip,
+                  {
+                    backgroundColor: active ? theme.contrastBg : theme.surface,
+                    borderColor: active ? theme.contrastBg : theme.border,
+                  },
                 ]}
+                onPress={() => setCategory(cat)}
               >
-                {cat}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
+                <Text
+                  style={[
+                    styles.filterText,
+                    { color: active ? theme.onContrast : theme.textSecondary },
+                  ]}
+                >
+                  {cat}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      ) : null}
 
       <View style={styles.list}>
-        {filtered.map((item) => (
-          <TouchableOpacity
-            key={item.id}
+        {selectedPlanDay?.is_rest_day && filtered.length === 0 ? (
+          <View
             style={[
-              styles.exCard,
-              {
-                backgroundColor: theme.surface,
-                borderColor: item.completed ? theme.accent : theme.border,
-              },
+              styles.restCard,
+              { backgroundColor: theme.surface, borderColor: theme.border },
             ]}
-            onPress={() => toggleExerciseCompleted(item.id)}
-            activeOpacity={0.82}
           >
-            <View
+            <Ionicons name="leaf-outline" size={28} color={theme.accent} />
+            <Text style={[styles.restTitle, { color: theme.textPrimary }]}>
+              Scheduled Rest Day
+            </Text>
+            <Text style={[styles.restSub, { color: theme.textSecondary }]}>
+              Focus on hydration, 7.5h sleep, and light walking to recover for
+              your next training day.
+            </Text>
+          </View>
+        ) : (
+          filtered.map((item) => (
+            <TouchableOpacity
+              key={item.id}
               style={[
-                styles.checkCircle,
-                { borderColor: theme.borderLight },
-                item.completed && {
-                  backgroundColor: theme.accent,
-                  borderColor: theme.accent,
+                styles.exCard,
+                {
+                  backgroundColor: theme.surface,
+                  borderColor: item.completed ? theme.accent : theme.border,
                 },
               ]}
+              onPress={() => {
+                if (selectedDayIdx === todayIndex) {
+                  toggleExerciseCompleted(item.id);
+                  setSavedBanner(false);
+                }
+              }}
+              activeOpacity={0.82}
             >
-              {item.completed ? (
-                <Ionicons name="checkmark" size={14} color={theme.onAccent} />
-              ) : null}
-            </View>
-            <View style={styles.exBody}>
-              <View style={styles.exTop}>
-                <Text
-                  style={[styles.exCategory, { color: theme.textSecondary }]}
-                >
-                  {item.category}
-                </Text>
-                <Text style={[styles.exMeta, { color: theme.textMuted }]}>
-                  {item.durationMin}m • {item.calories} kcal
-                </Text>
+              <View
+                style={[
+                  styles.checkCircle,
+                  { borderColor: theme.borderLight },
+                  item.completed && {
+                    backgroundColor: theme.accent,
+                    borderColor: theme.accent,
+                  },
+                ]}
+              >
+                {item.completed ? (
+                  <Ionicons name="checkmark" size={14} color={theme.onAccent} />
+                ) : null}
               </View>
-              <Text style={[styles.exName, { color: theme.textPrimary }]}>
-                {item.name}
-              </Text>
-              <Text style={[styles.exTarget, { color: theme.textSecondary }]}>
-                {item.targetMuscle} • {item.setsReps}
-              </Text>
-            </View>
-          </TouchableOpacity>
-        ))}
+              <View style={styles.exBody}>
+                <View style={styles.exTop}>
+                  <Text
+                    style={[styles.exCategory, { color: theme.textSecondary }]}
+                  >
+                    {item.category}
+                  </Text>
+                  <Text style={[styles.exMeta, { color: theme.textMuted }]}>
+                    {item.restSec ? `Rest ${item.restSec}s` : `${item.durationMin}m`}
+                  </Text>
+                </View>
+                <Text style={[styles.exName, { color: theme.textPrimary }]}>
+                  {item.name}
+                </Text>
+                <Text style={[styles.exTarget, { color: theme.textSecondary }]}>
+                  {item.targetMuscle} • {item.setsReps}
+                </Text>
+                {item.instructions ? (
+                  <Text
+                    style={[styles.exInstructions, { color: theme.textMuted }]}
+                    numberOfLines={2}
+                  >
+                    {item.instructions}
+                  </Text>
+                ) : null}
+                {item.poseRuleId ? (
+                  <TouchableOpacity
+                    style={[
+                      styles.poseBtn,
+                      { backgroundColor: theme.accentSoft },
+                    ]}
+                    onPress={() => navigation.navigate('PostureChecker')}
+                  >
+                    <Ionicons
+                      name="videocam-outline"
+                      size={13}
+                      color={theme.textPrimary}
+                    />
+                    <Text
+                      style={[styles.poseBtnText, { color: theme.textPrimary }]}
+                    >
+                      Check {item.poseRuleId} form with AI
+                    </Text>
+                  </TouchableOpacity>
+                ) : null}
+              </View>
+            </TouchableOpacity>
+          ))
+        )}
       </View>
+
+      {selectedDayIdx === todayIndex && dayExercises.length > 0 ? (
+        <View style={styles.saveWrap}>
+          <TouchableOpacity
+            style={[
+              styles.saveSessionBtn,
+              {
+                backgroundColor: theme.accent,
+                opacity: isSavingSession ? 0.7 : 1,
+              },
+            ]}
+            onPress={handleSaveSession}
+            disabled={isSavingSession}
+          >
+            <Ionicons
+              name="checkmark-done-circle"
+              size={18}
+              color={theme.onAccent}
+            />
+            <Text style={[styles.saveSessionText, { color: theme.onAccent }]}>
+              {isSavingSession ? 'Saving Session...' : 'Save Workout Session'}
+            </Text>
+          </TouchableOpacity>
+
+          {savedBanner ? (
+            <Text style={[styles.savedNote, { color: theme.accent }]}>
+              Workout session saved to your progress log!
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
     </ScreenContainer>
   );
 }
@@ -263,6 +457,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: SPACING.sm,
   },
   sessionEyebrow: {
     fontSize: 11,
@@ -347,9 +542,25 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   list: { gap: SPACING.sm },
+  restCard: {
+    borderWidth: 1,
+    borderRadius: RADIUS.xl,
+    padding: SPACING.xl,
+    alignItems: 'center',
+    gap: SPACING.sm,
+  },
+  restTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+  },
+  restSub: {
+    fontSize: 12,
+    textAlign: 'center',
+    lineHeight: 18,
+  },
   exCard: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: SPACING.md,
     borderWidth: 1,
     borderRadius: RADIUS.lg,
@@ -362,6 +573,7 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
+    marginTop: 2,
   },
   exBody: { flex: 1 },
   exTop: {
@@ -381,5 +593,46 @@ const styles = StyleSheet.create({
   exTarget: {
     fontSize: 12,
     marginTop: 2,
+  },
+  exInstructions: {
+    fontSize: 11,
+    lineHeight: 16,
+    marginTop: 5,
+  },
+  poseBtn: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: RADIUS.pill,
+    marginTop: 8,
+  },
+  poseBtnText: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  saveWrap: {
+    marginTop: SPACING.lg,
+    gap: SPACING.sm,
+    alignItems: 'center',
+  },
+  saveSessionBtn: {
+    width: '100%',
+    borderRadius: RADIUS.pill,
+    paddingVertical: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  saveSessionText: {
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  savedNote: {
+    fontSize: 12,
+    fontWeight: '700',
   },
 });

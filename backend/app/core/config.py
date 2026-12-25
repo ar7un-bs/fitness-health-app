@@ -22,7 +22,7 @@ class Settings(BaseSettings):
     media_ttl_hours: int = 24
 
     gemini_api_key: str = ""
-    gemini_model: str = "gemini-3.5-flash-lite"
+    gemini_model: str = "gemini-2.5-flash"
     usda_api_key: str = ""
 
     rule_version: str = "v1.0.0"

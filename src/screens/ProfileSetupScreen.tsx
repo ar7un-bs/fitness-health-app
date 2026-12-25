@@ -11,7 +11,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { RootStackParamList } from '../types/navigation';
-import { ActivityLevel, FitnessGoal } from '../types/health';
+import {
+  ActivityLevel,
+  DietPreference,
+  FitnessGoal,
+  WorkoutLevel,
+} from '../types/health';
 import { RADIUS, SPACING } from '../theme/colors';
 import {
   WHEEL_ITEM_HEIGHT,
@@ -30,7 +35,25 @@ import {
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ProfileSetup'>;
 
-const TOTAL_STEPS = 6;
+const TOTAL_STEPS = 7;
+
+const DIET_OPTIONS: { label: string; value: DietPreference }[] = [
+  { label: 'Balanced / Any', value: 'any' },
+  { label: 'Vegetarian', value: 'vegetarian' },
+  { label: 'Vegan', value: 'vegan' },
+  { label: 'Non-Veg', value: 'non_vegetarian' },
+];
+
+const WORKOUT_LEVELS: { label: string; value: WorkoutLevel }[] = [
+  { label: 'Beginner', value: 'beginner' },
+  { label: 'Intermediate', value: 'intermediate' },
+  { label: 'Advanced', value: 'advanced' },
+];
+
+const EQUIPMENT_OPTIONS: { label: string; value: string }[] = [
+  { label: 'Dumbbells', value: 'dumbbells' },
+  { label: 'Resistance Band', value: 'resistance_band' },
+];
 
 const SEX_OPTIONS: {
   value: 'Male' | 'Female' | 'Other';
@@ -105,10 +128,12 @@ const WEIGHT_UNITS: WheelOption<'kg' | 'lbs'>[] = [
 ];
 
 export function ProfileSetupScreen({ navigation, route }: Props) {
-  const { theme, profile, updateProfile, isDemoSession } = useAppContext();
+  const { theme, profile, updateProfile, isDemoSession, syncAllFromBackend } =
+    useAppContext();
   const isEditing = route.params?.isEditing ?? false;
 
   const [step, setStep] = useState(0);
+  const [isSaving, setIsSaving] = useState(false);
   const [gender, setGender] = useState<'Male' | 'Female' | 'Other'>(
     profile.gender
   );
@@ -126,6 +151,13 @@ export function ProfileSetupScreen({ navigation, route }: Props) {
   const [activityLevel, setActivityLevel] = useState<ActivityLevel>(
     profile.activityLevel
   );
+  const [dietPreference, setDietPreference] = useState<DietPreference>(
+    profile.dietPreference ?? 'any'
+  );
+  const [workoutLevel, setWorkoutLevel] = useState<WorkoutLevel>(
+    profile.workoutLevel ?? 'beginner'
+  );
+  const [equipment, setEquipment] = useState<string[]>(profile.equipment ?? []);
 
   // Spring scale values for animated Goal & Activity cards
   const goalScales = useRef<Record<FitnessGoal, Animated.Value>>({
@@ -267,58 +299,101 @@ export function ProfileSetupScreen({ navigation, route }: Props) {
     const calorieBase =
       goal === 'Lose Weight' ? 1950 : goal === 'Build Muscle' ? 2450 : 2200;
 
-    if (!isDemoSession) {
-      try {
-        await apiUpdateProfile({
-          gender: gender === 'Other' ? 'opt_out' : gender.toLowerCase(),
-          age,
-          height_cm: Math.round(normalizedHeightCm),
-          weight_kg: Math.round(normalizedWeightKg),
-          goal_type:
-            goal === 'Lose Weight'
-              ? 'fat_loss'
-              : goal === 'Build Muscle'
-                ? 'muscle_gain'
-                : goal === 'Improve Endurance'
-                  ? 'improve_endurance'
-                  : 'posture_mobility',
-          activity_level:
-            activityLevel === 'Athlete'
-              ? 'very_active'
-              : activityLevel.toLowerCase(),
-          workout_level: 'beginner',
-          ai_consent: true,
-        });
-        const newPlan = await apiGeneratePlan();
-        if (newPlan?.id) {
-          await apiActivatePlan(newPlan.id);
+    setIsSaving(true);
+    try {
+      let nextCalorieGoal = calorieBase;
+      let nextWaterGoal = profile.waterGoalMl;
+      let nextSleepGoal = profile.sleepGoalHours;
+      let nextProtein = profile.proteinGoalG;
+      let nextCarbs = profile.carbsGoalG;
+      let nextFat = profile.fatGoalG;
+
+      if (!isDemoSession) {
+        try {
+          const metricsRes = await apiUpdateProfile({
+            gender: gender === 'Other' ? 'opt_out' : gender.toLowerCase(),
+            age,
+            height_cm: Math.round(normalizedHeightCm),
+            weight_kg: Math.round(normalizedWeightKg),
+            goal_type:
+              goal === 'Lose Weight'
+                ? 'fat_loss'
+                : goal === 'Build Muscle'
+                  ? 'muscle_gain'
+                  : goal === 'Improve Endurance'
+                    ? 'improve_endurance'
+                    : 'posture_mobility',
+            activity_level:
+              activityLevel === 'Athlete'
+                ? 'very_active'
+                : activityLevel.toLowerCase(),
+            workout_level: workoutLevel,
+            dietary_prefs:
+              dietPreference === 'any' ? {} : { diet_type: dietPreference },
+            restrictions: profile.restrictions ?? [],
+            equipment,
+            ai_consent: true,
+          });
+
+          nextCalorieGoal = metricsRes.daily_calorie_target ?? calorieBase;
+          nextWaterGoal = metricsRes.water_target_ml ?? profile.waterGoalMl;
+          nextSleepGoal =
+            metricsRes.sleep_target_hours ?? profile.sleepGoalHours;
+          nextProtein =
+            metricsRes.macro_targets?.protein_g ?? profile.proteinGoalG;
+          nextCarbs = metricsRes.macro_targets?.carbs_g ?? profile.carbsGoalG;
+          nextFat = metricsRes.macro_targets?.fats_g ?? profile.fatGoalG;
+
+          if (metricsRes.is_eligible) {
+            const newPlan = await apiGeneratePlan();
+            if (newPlan?.id) {
+              await apiActivatePlan(newPlan.id);
+            }
+          }
+          await syncAllFromBackend();
+        } catch (syncError) {
+          Alert.alert(
+            'Could not save your profile',
+            syncError instanceof ApiError
+              ? syncError.message
+              : 'Could not reach the backend. Check the API URL and try again.'
+          );
+          return;
         }
-      } catch (syncError) {
-        Alert.alert(
-          'Could not save your profile',
-          syncError instanceof ApiError
-            ? syncError.message
-            : 'Could not reach the backend. Check the API URL and try again.'
-        );
-        return;
       }
-    }
 
-    updateProfile({
-      gender,
-      age,
-      heightCm: Math.round(normalizedHeightCm),
-      weightKg: Math.round(normalizedWeightKg),
-      goal,
-      activityLevel,
-      calorieGoal: calorieBase,
-    });
+      updateProfile({
+        gender,
+        age,
+        heightCm: Math.round(normalizedHeightCm),
+        weightKg: Math.round(normalizedWeightKg),
+        goal,
+        activityLevel,
+        dietPreference,
+        workoutLevel,
+        equipment,
+        calorieGoal: nextCalorieGoal,
+        waterGoalMl: nextWaterGoal,
+        sleepGoalHours: nextSleepGoal,
+        proteinGoalG: nextProtein,
+        carbsGoalG: nextCarbs,
+        fatGoalG: nextFat,
+      });
 
-    if (isEditing) {
-      navigation.goBack();
-    } else {
-      navigation.replace('MainTabs');
+      if (isEditing) {
+        navigation.goBack();
+      } else {
+        navigation.replace('MainTabs');
+      }
+    } finally {
+      setIsSaving(false);
     }
+  };
+
+  const toggleEquipment = (item: string) => {
+    setEquipment((prev) =>
+      prev.includes(item) ? prev.filter((x) => x !== item) : [...prev, item]
+    );
   };
 
   const handleNext = () => {
@@ -336,6 +411,7 @@ export function ProfileSetupScreen({ navigation, route }: Props) {
     "What's your weight?",
     "What's your main goal?",
     "What's your activity level?",
+    'Diet & workout setup',
   ];
 
   const stepBadges = [
@@ -344,6 +420,7 @@ export function ProfileSetupScreen({ navigation, route }: Props) {
     'Great!',
     'Almost there!',
     'Your focus',
+    'Daily pace',
     'Final step!',
   ];
 
@@ -737,6 +814,126 @@ export function ProfileSetupScreen({ navigation, route }: Props) {
               })}
             </View>
           ) : null}
+
+          {step === 6 ? (
+            <View style={styles.prefsStage}>
+              <Text style={[styles.prefLabel, { color: theme.textSecondary }]}>
+                DIETARY PREFERENCE
+              </Text>
+              <View style={styles.prefGrid}>
+                {DIET_OPTIONS.map((opt) => {
+                  const active = dietPreference === opt.value;
+                  return (
+                    <TouchableOpacity
+                      key={opt.value}
+                      style={[
+                        styles.prefChip,
+                        {
+                          backgroundColor: active
+                            ? theme.accent
+                            : theme.surface,
+                          borderColor: active ? theme.accent : theme.border,
+                        },
+                      ]}
+                      onPress={() => setDietPreference(opt.value)}
+                    >
+                      <Text
+                        style={[
+                          styles.prefChipText,
+                          {
+                            color: active
+                              ? theme.onAccent
+                              : theme.textPrimary,
+                          },
+                        ]}
+                      >
+                        {opt.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              <Text style={[styles.prefLabel, { color: theme.textSecondary }]}>
+                WORKOUT EXPERIENCE
+              </Text>
+              <View style={styles.prefRow}>
+                {WORKOUT_LEVELS.map((lvl) => {
+                  const active = workoutLevel === lvl.value;
+                  return (
+                    <TouchableOpacity
+                      key={lvl.value}
+                      style={[
+                        styles.prefChipRowItem,
+                        {
+                          backgroundColor: active
+                            ? theme.contrastBg
+                            : theme.surface,
+                          borderColor: active
+                            ? theme.contrastBg
+                            : theme.border,
+                        },
+                      ]}
+                      onPress={() => setWorkoutLevel(lvl.value)}
+                    >
+                      <Text
+                        style={[
+                          styles.prefChipText,
+                          {
+                            color: active
+                              ? theme.onContrast
+                              : theme.textPrimary,
+                          },
+                        ]}
+                      >
+                        {lvl.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              <Text style={[styles.prefLabel, { color: theme.textSecondary }]}>
+                EQUIPMENT AVAILABLE (OPTIONAL)
+              </Text>
+              <View style={styles.prefRow}>
+                {EQUIPMENT_OPTIONS.map((eq) => {
+                  const active = equipment.includes(eq.value);
+                  return (
+                    <TouchableOpacity
+                      key={eq.value}
+                      style={[
+                        styles.prefChipRowItem,
+                        {
+                          backgroundColor: active
+                            ? theme.accent
+                            : theme.surface,
+                          borderColor: active ? theme.accent : theme.border,
+                        },
+                      ]}
+                      onPress={() => toggleEquipment(eq.value)}
+                    >
+                      <Text
+                        style={[
+                          styles.prefChipText,
+                          {
+                            color: active
+                              ? theme.onAccent
+                              : theme.textPrimary,
+                          },
+                        ]}
+                      >
+                        {eq.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+              <Text style={[styles.prefHint, { color: theme.textMuted }]}>
+                Leave equipment unselected for bodyweight-only plans.
+              </Text>
+            </View>
+          ) : null}
         </Animated.View>
 
         {/* Footer */}
@@ -747,16 +944,22 @@ export function ProfileSetupScreen({ navigation, route }: Props) {
           </Text>
 
           <TouchableOpacity
-            style={[styles.nextBtn, { backgroundColor: theme.accent }]}
+            style={[
+              styles.nextBtn,
+              { backgroundColor: theme.accent, opacity: isSaving ? 0.7 : 1 },
+            ]}
             onPress={handleNext}
+            disabled={isSaving}
             activeOpacity={0.86}
           >
             <Text style={[styles.nextBtnText, { color: theme.onAccent }]}>
-              {step === TOTAL_STEPS - 1
-                ? isEditing
-                  ? 'SAVE PROFILE'
-                  : 'FINISH'
-                : 'NEXT'}
+              {isSaving
+                ? 'SAVING PLAN...'
+                : step === TOTAL_STEPS - 1
+                  ? isEditing
+                    ? 'SAVE PROFILE'
+                    : 'FINISH'
+                  : 'NEXT'}
             </Text>
           </TouchableOpacity>
         </View>
@@ -972,6 +1175,49 @@ const styles = StyleSheet.create({
   activityDesc: {
     fontSize: 12,
     lineHeight: 16,
+    marginTop: 2,
+  },
+  prefsStage: {
+    gap: SPACING.md,
+  },
+  prefLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.9,
+    marginTop: SPACING.xs,
+  },
+  prefGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: SPACING.sm,
+  },
+  prefChip: {
+    width: '48.5%',
+    paddingVertical: 13,
+    paddingHorizontal: SPACING.md,
+    borderRadius: RADIUS.lg,
+    borderWidth: 1,
+    alignItems: 'center',
+  },
+  prefRow: {
+    flexDirection: 'row',
+    gap: SPACING.sm,
+  },
+  prefChipRowItem: {
+    flex: 1,
+    paddingVertical: 12,
+    paddingHorizontal: SPACING.sm,
+    borderRadius: RADIUS.lg,
+    borderWidth: 1,
+    alignItems: 'center',
+  },
+  prefChipText: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  prefHint: {
+    fontSize: 11,
+    textAlign: 'center',
     marginTop: 2,
   },
   footer: {

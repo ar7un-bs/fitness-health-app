@@ -5,11 +5,32 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.api.deps import get_current_user
-from app.db.models import Recommendation, User, WorkoutSession, WorkoutSet
+from app.db.models import ExerciseItem, Recommendation, User, WorkoutSession, WorkoutSet
 from app.db.session import get_db
 from app.schemas.all import WorkoutSessionCreateRequest
 
 router = APIRouter(tags=["Workouts"])
+
+
+@router.get("/exercises")
+async def list_exercises(
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    rows = (await db.execute(select(ExerciseItem))).scalars().all()
+    return [
+        {
+            "id": ex.id,
+            "name": ex.name,
+            "difficulty": ex.difficulty,
+            "required_equipment": ex.required_equipment,
+            "muscle_group": ex.muscle_group,
+            "instructions": ex.instructions,
+            "substitutions": ex.substitutions,
+            "pose_rule_id": ex.pose_rule_id,
+        }
+        for ex in rows
+    ]
 
 
 @router.get("/workouts/today")
@@ -66,6 +87,46 @@ async def create_workout_session(
     await db.commit()
     await db.refresh(session_obj, attribute_names=["sets"])
     return {"id": session_obj.id, "status": session_obj.status, "sets_count": len(session_obj.sets)}
+
+
+@router.get("/workout-sessions")
+async def list_workout_sessions(
+    log_date: date | None = None,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    target_date = log_date or date.today()
+    rows = (
+        await db.execute(
+            select(WorkoutSession)
+            .options(selectinload(WorkoutSession.sets))
+            .where(WorkoutSession.user_id == user.id, WorkoutSession.log_date == target_date)
+            .order_by(WorkoutSession.created_at.desc())
+        )
+    ).scalars().all()
+    return [
+        {
+            "id": s.id,
+            "plan_id": s.plan_id,
+            "log_date": s.log_date.isoformat(),
+            "status": s.status,
+            "notes": s.notes,
+            "sets": [
+                {
+                    "id": st.id,
+                    "exercise_id": st.exercise_id,
+                    "exercise_name": st.exercise_name,
+                    "set_number": st.set_number,
+                    "reps": st.reps,
+                    "duration_sec": st.duration_sec,
+                    "effort": st.effort,
+                    "skipped": st.skipped,
+                }
+                for st in s.sets
+            ],
+        }
+        for s in rows
+    ]
 
 
 @router.patch("/workout-sessions/{session_id}")

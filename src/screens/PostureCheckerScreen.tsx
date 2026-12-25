@@ -1,5 +1,12 @@
-import React, { useState } from 'react';
-import { Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { useRef, useState } from 'react';
+import {
+  Alert,
+  Platform,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import Svg, { Circle, Line } from 'react-native-svg';
@@ -8,22 +15,82 @@ import { RootStackParamList } from '../types/navigation';
 import { RADIUS, SPACING } from '../theme/colors';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { RingProgress } from '../components/RingProgress';
-import { POSTURE_ASSESSMENTS } from '../data/mockData';
 import { useAppContext } from '../context/AppContext';
+import {
+  ApiError,
+  apiCreateAnalysisJob,
+  apiGetAnalysisJob,
+  apiRequestUploadUrl,
+  apiUploadMediaBytes,
+} from '../services/backendApi';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'PostureChecker'>;
-type PostureMode = keyof typeof POSTURE_ASSESSMENTS;
+type ExerciseMode = 'squat' | 'pushup';
+
+const EXERCISE_GUIDE: Record<
+  ExerciseMode,
+  {
+    label: string;
+    downAngle: string;
+    upAngle: string;
+    sampleReps: number;
+    sampleVisibility: number;
+    cues: string[];
+    drills: { name: string; duration: string; target: string }[];
+  }
+> = {
+  squat: {
+    label: 'Squat',
+    downAngle: '≤ 105° knee',
+    upAngle: '≥ 155° lock',
+    sampleReps: 8,
+    sampleVisibility: 92,
+    cues: [
+      'Position camera at a side profile showing hip, knee, and ankle.',
+      'Lower hips until thighs reach parallel (knee angle ≤ 105°).',
+      'Drive evenly through mid-foot and extend fully at the top.',
+    ],
+    drills: [
+      { name: '90/90 Hip Switch', duration: '2 min', target: 'Hip Mobility' },
+      { name: 'Ankle Dorsiflexion Pulse', duration: '60s / side', target: 'Ankles' },
+    ],
+  },
+  pushup: {
+    label: 'Push-Up',
+    downAngle: '≤ 100° elbow',
+    upAngle: '≥ 155° lock',
+    sampleReps: 10,
+    sampleVisibility: 89,
+    cues: [
+      'Place camera at side angle capturing shoulder, elbow, and wrist.',
+      'Lower chest with elbows ~45° until elbow reaches ≤ 100°.',
+      'Keep core braced in a straight plank line while pressing up.',
+    ],
+    drills: [
+      { name: 'Scapular Push-Ups', duration: '2 × 12', target: 'Serratus & Shoulders' },
+      { name: 'Wrist Flexor Stretch', duration: '45 sec', target: 'Wrists' },
+    ],
+  },
+};
 
 export function PostureCheckerScreen({ navigation }: Props) {
-  const { theme } = useAppContext();
+  const { theme, isDemoSession } = useAppContext();
   const [permission, requestPermission] = useCameraPermissions();
-  const [mode, setMode] = useState<PostureMode>('Standing');
-  const [useLiveCamera, setUseLiveCamera] = useState(false);
-  const [analyzing, setAnalyzing] = useState(false);
+  const cameraRef = useRef<CameraView>(null);
 
-  const assessment = POSTURE_ASSESSMENTS[mode];
-  const primaryJointColor =
-    assessment.score >= 85 ? theme.accent : theme.textPrimary;
+  const [exercise, setExercise] = useState<ExerciseMode>('squat');
+  const [useLiveCamera, setUseLiveCamera] = useState(false);
+  const [recording, setRecording] = useState(false);
+  const [analyzing, setAnalyzing] = useState(false);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [poseResult, setPoseResult] = useState<{
+    reps: number;
+    visibilityPct: number;
+    cues: string[];
+    observations: { timestamp_sec: number; observation: string }[];
+  } | null>(null);
+
+  const guide = EXERCISE_GUIDE[exercise];
 
   const handleToggleCamera = async () => {
     if (useLiveCamera) {
@@ -40,17 +107,117 @@ export function PostureCheckerScreen({ navigation }: Props) {
     setUseLiveCamera(true);
   };
 
-  const handleRunScan = () => {
+  const pollJob = async (jobId: string) => {
+    for (let i = 0; i < 16; i += 1) {
+      const job = await apiGetAnalysisJob(jobId);
+      if (
+        job.status === 'completed' ||
+        job.status === 'unable_to_assess' ||
+        job.status === 'failed'
+      ) {
+        return job;
+      }
+      await new Promise((r) => setTimeout(r, 1500));
+    }
+    return null;
+  };
+
+  const handleRunVideoCheck = async () => {
+    setStatusMessage(null);
+
+    if (
+      !isDemoSession &&
+      useLiveCamera &&
+      Platform.OS !== 'web' &&
+      cameraRef.current
+    ) {
+      if (recording) {
+        cameraRef.current.stopRecording();
+        setRecording(false);
+        return;
+      }
+      setRecording(true);
+      setStatusMessage('Recording 1–12s clip... Tap again to stop & analyze.');
+      try {
+        const video = await cameraRef.current.recordAsync({ maxDuration: 12 });
+        setRecording(false);
+        if (!video?.uri) throw new Error('No video recorded.');
+
+        setAnalyzing(true);
+        setStatusMessage('Uploading workout clip to MediaPipe pose analyzer...');
+        const up = await apiRequestUploadUrl('workout_video', 'video/mp4');
+        await apiUploadMediaBytes(
+          up.upload_url,
+          video.uri,
+          'video/mp4',
+          up.backend
+        );
+        const queued = await apiCreateAnalysisJob({
+          asset_id: up.asset_id,
+          kind: 'posture',
+          exercise_name: exercise,
+        });
+        const done = await pollJob(queued.job_id);
+        if (!done) {
+          setStatusMessage(
+            'Clip queued! Run `python -m worker.main` to process with OpenCV + MediaPipe.'
+          );
+        } else if (done.status === 'completed' && done.result) {
+          setPoseResult({
+            reps: done.result.estimated_reps ?? 0,
+            visibilityPct: Math.round((done.result.visibility_ratio ?? 0.9) * 100),
+            cues: done.result.cues ?? guide.cues,
+            observations: done.result.observations ?? [],
+          });
+          setStatusMessage('MediaPipe pose analysis complete.');
+        } else {
+          setStatusMessage(
+            done.result?.message ||
+              'Could not assess form. Ensure full body side framing (1–30s clip).'
+          );
+        }
+      } catch (err) {
+        setRecording(false);
+        Alert.alert(
+          'Pose Check Failed',
+          err instanceof ApiError ? err.message : 'Could not analyze clip.'
+        );
+      } finally {
+        setAnalyzing(false);
+      }
+      return;
+    }
+
+    // Demo / sample preview mode
     setAnalyzing(true);
     setTimeout(() => {
+      setPoseResult({
+        reps: guide.sampleReps,
+        visibilityPct: guide.sampleVisibility,
+        cues: guide.cues,
+        observations: [
+          {
+            timestamp_sec: 1.8,
+            observation: `Completed ${guide.label.toLowerCase()} repetition #1 (min angle reached).`,
+          },
+          {
+            timestamp_sec: 4.1,
+            observation: `Completed ${guide.label.toLowerCase()} repetition #2 (min angle reached).`,
+          },
+        ],
+      });
       setAnalyzing(false);
-    }, 600);
+    }, 550);
   };
+
+  const displayReps = poseResult?.reps ?? guide.sampleReps;
+  const displayVis = poseResult?.visibilityPct ?? guide.sampleVisibility;
+  const displayCues = poseResult?.cues ?? guide.cues;
 
   return (
     <ScreenContainer
       title="Posture Checker"
-      subtitle="Skeletal alignment & corrective drills"
+      subtitle="MediaPipe squat & push-up form analyzer"
       onBack={() => navigation.goBack()}
       showThemeToggle
       rightElement={
@@ -75,8 +242,8 @@ export function PostureCheckerScreen({ navigation }: Props) {
           { backgroundColor: theme.surface, borderColor: theme.border },
         ]}
       >
-        {(['Standing', 'Desk Sitting', 'Squat Form'] as const).map((m) => {
-          const active = mode === m;
+        {(['squat', 'pushup'] as const).map((m) => {
+          const active = exercise === m;
           return (
             <TouchableOpacity
               key={m}
@@ -84,7 +251,11 @@ export function PostureCheckerScreen({ navigation }: Props) {
                 styles.modeTab,
                 active && { backgroundColor: theme.accent },
               ]}
-              onPress={() => setMode(m)}
+              onPress={() => {
+                setExercise(m);
+                setPoseResult(null);
+                setStatusMessage(null);
+              }}
             >
               <Text
                 style={[
@@ -92,7 +263,7 @@ export function PostureCheckerScreen({ navigation }: Props) {
                   { color: active ? theme.onAccent : theme.textSecondary },
                 ]}
               >
-                {m}
+                {EXERCISE_GUIDE[m].label}
               </Text>
             </TouchableOpacity>
           );
@@ -106,140 +277,108 @@ export function PostureCheckerScreen({ navigation }: Props) {
         ]}
       >
         {useLiveCamera && permission?.granted && Platform.OS !== 'web' ? (
-          <CameraView style={StyleSheet.absoluteFill} facing="front" />
-        ) : null}
+          <CameraView
+            ref={cameraRef}
+            mode="video"
+            style={styles.cameraStage}
+            facing="front"
+          />
+        ) : (
+          <View
+            style={[
+              styles.skeletonStage,
+              { backgroundColor: theme.bgElevated, borderColor: theme.border },
+            ]}
+          >
+            <Svg width={178} height={192} viewBox="0 0 180 195">
+              <Line
+                x1="90"
+                y1="10"
+                x2="90"
+                y2="185"
+                stroke={theme.borderLight}
+                strokeDasharray="4 4"
+                strokeWidth="1.5"
+              />
+              {exercise === 'squat' ? (
+                <>
+                  <Line x1="90" y1="36" x2="86" y2="94" stroke={theme.accent} strokeWidth="4" />
+                  <Line x1="86" y1="94" x2="62" y2="132" stroke={theme.barMuted} strokeWidth="3.5" />
+                  <Line x1="62" y1="132" x2="82" y2="176" stroke={theme.textSecondary} strokeWidth="3.5" />
+                  <Circle cx="90" cy="28" r="10" fill={theme.surface} stroke={theme.accent} strokeWidth="3" />
+                  <Circle cx="86" cy="94" r="5" fill={theme.accent} />
+                  <Circle cx="62" cy="132" r="5" fill={theme.accent} />
+                  <Circle cx="82" cy="176" r="5" fill={theme.barMuted} />
+                </>
+              ) : (
+                <>
+                  <Line x1="36" y1="126" x2="128" y2="92" stroke={theme.accent} strokeWidth="4" />
+                  <Line x1="116" y1="98" x2="134" y2="132" stroke={theme.barMuted} strokeWidth="3.5" />
+                  <Line x1="134" y1="132" x2="130" y2="168" stroke={theme.textSecondary} strokeWidth="3.5" />
+                  <Circle cx="136" cy="84" r="10" fill={theme.surface} stroke={theme.accent} strokeWidth="3" />
+                  <Circle cx="116" cy="98" r="5" fill={theme.accent} />
+                  <Circle cx="134" cy="132" r="5" fill={theme.accent} />
+                  <Circle cx="130" cy="168" r="5" fill={theme.barMuted} />
+                </>
+              )}
+            </Svg>
 
-        <View
-          style={[
-            styles.skeletonStage,
-            { backgroundColor: theme.bgElevated, borderColor: theme.border },
-          ]}
-        >
-          <Svg width={178} height={192} viewBox="0 0 180 195">
-            <Line
-              x1="90"
-              y1="10"
-              x2="90"
-              y2="185"
-              stroke={theme.borderLight}
-              strokeDasharray="4 4"
-              strokeWidth="1.5"
-            />
-            <Line
-              x1={mode === 'Desk Sitting' ? '98' : '90'}
-              y1="34"
-              x2="90"
-              y2="62"
-              stroke={primaryJointColor}
-              strokeWidth="3.5"
-            />
-            <Line
-              x1="90"
-              y1="62"
-              x2="90"
-              y2="122"
-              stroke={primaryJointColor}
-              strokeWidth="4"
-            />
-            <Line
-              x1="50"
-              y1={mode === 'Desk Sitting' ? '66' : '62'}
-              x2="130"
-              y2="60"
-              stroke={theme.barMuted}
-              strokeWidth="3.2"
-              strokeLinecap="round"
-            />
-            <Line
-              x1="50"
-              y1="64"
-              x2="42"
-              y2="112"
-              stroke={theme.textSecondary}
-              strokeWidth="2.5"
-            />
-            <Line
-              x1="130"
-              y1="60"
-              x2="138"
-              y2="112"
-              stroke={theme.textSecondary}
-              strokeWidth="2.5"
-            />
-            <Line
-              x1="66"
-              y1="122"
-              x2="114"
-              y2="122"
-              stroke={theme.accent}
-              strokeWidth="3.2"
-              strokeLinecap="round"
-            />
-            <Line
-              x1="68"
-              y1="122"
-              x2={mode === 'Squat Form' ? '56' : '66'}
-              y2={mode === 'Squat Form' ? '156' : '180'}
-              stroke={theme.textSecondary}
-              strokeWidth="3"
-            />
-            <Line
-              x1="112"
-              y1="122"
-              x2={mode === 'Squat Form' ? '124' : '114'}
-              y2={mode === 'Squat Form' ? '156' : '180'}
-              stroke={theme.textSecondary}
-              strokeWidth="3"
-            />
-            <Circle
-              cx={mode === 'Desk Sitting' ? 98 : 90}
-              cy="28"
-              r="11"
-              fill={theme.surface}
-              stroke={primaryJointColor}
-              strokeWidth="3"
-            />
-            <Circle cx="50" cy="63" r="5" fill={theme.barMuted} />
-            <Circle cx="130" cy="60" r="5" fill={theme.barMuted} />
-            <Circle cx="90" cy="62" r="5" fill={primaryJointColor} />
-            <Circle cx="68" cy="122" r="5" fill={theme.accent} />
-            <Circle cx="112" cy="122" r="5" fill={theme.accent} />
-          </Svg>
-
-          <View style={styles.scoreCol}>
-            <RingProgress
-              size={104}
-              strokeWidth={9}
-              progress={assessment.score / 100}
-              color={theme.accent}
-            >
-              <Text style={[styles.scoreVal, { color: theme.textPrimary }]}>
-                {assessment.score}
+            <View style={styles.scoreCol}>
+              <RingProgress
+                size={104}
+                strokeWidth={9}
+                progress={displayVis / 100}
+                color={theme.accent}
+              >
+                <Text style={[styles.scoreVal, { color: theme.textPrimary }]}>
+                  {displayReps}
+                </Text>
+                <Text style={[styles.scoreSub, { color: theme.textMuted }]}>
+                  reps
+                </Text>
+              </RingProgress>
+              <Text style={[styles.statusLabel, { color: theme.textPrimary }]}>
+                {displayVis}% landmark visibility
               </Text>
-              <Text style={[styles.scoreSub, { color: theme.textMuted }]}>
-                / 100
-              </Text>
-            </RingProgress>
-            <Text style={[styles.statusLabel, { color: theme.textPrimary }]}>
-              {assessment.spineStatus}
-            </Text>
+            </View>
           </View>
-        </View>
+        )}
 
         <TouchableOpacity
-          style={[styles.scanBtn, { backgroundColor: theme.accent }]}
-          onPress={handleRunScan}
+          style={[
+            styles.scanBtn,
+            { backgroundColor: recording ? theme.danger : theme.accent },
+          ]}
+          onPress={handleRunVideoCheck}
+          disabled={analyzing}
           activeOpacity={0.86}
         >
           <Ionicons
-            name={analyzing ? 'sync' : 'body-outline'}
+            name={recording ? 'stop-circle' : analyzing ? 'sync' : 'videocam-outline'}
             size={18}
-            color={theme.onAccent}
+            color={recording ? '#FFFFFF' : theme.onAccent}
           />
-          <Text style={[styles.scanBtnText, { color: theme.onAccent }]}>
-            {analyzing ? 'Calibrating Joints...' : `Run ${mode} Check`}
+          <Text
+            style={[
+              styles.scanBtnText,
+              { color: recording ? '#FFFFFF' : theme.onAccent },
+            ]}
+          >
+            {recording
+              ? 'Stop & Analyze Clip'
+              : analyzing
+                ? 'Running MediaPipe...'
+                : useLiveCamera
+                  ? `Record ${guide.label} Clip (1–12s)`
+                  : `Preview ${guide.label} Analysis`}
           </Text>
         </TouchableOpacity>
+
+        {statusMessage ? (
+          <Text style={[styles.statusMsg, { color: theme.textSecondary }]}>
+            {statusMessage}
+          </Text>
+        ) : null}
       </View>
 
       <View style={styles.telemetryRow}>
@@ -250,10 +389,10 @@ export function PostureCheckerScreen({ navigation }: Props) {
           ]}
         >
           <Text style={[styles.teleLabel, { color: theme.textSecondary }]}>
-            Neck Tilt
+            Bottom Threshold
           </Text>
           <Text style={[styles.teleVal, { color: theme.textPrimary }]}>
-            +{assessment.neckTiltDeg}°
+            {guide.downAngle}
           </Text>
         </View>
         <View
@@ -263,23 +402,10 @@ export function PostureCheckerScreen({ navigation }: Props) {
           ]}
         >
           <Text style={[styles.teleLabel, { color: theme.textSecondary }]}>
-            Shoulder Delta
+            Top Lockout
           </Text>
           <Text style={[styles.teleVal, { color: theme.textPrimary }]}>
-            {assessment.shoulderDeltaDeg}°
-          </Text>
-        </View>
-        <View
-          style={[
-            styles.teleCard,
-            { backgroundColor: theme.surface, borderColor: theme.border },
-          ]}
-        >
-          <Text style={[styles.teleLabel, { color: theme.textSecondary }]}>
-            Pelvis
-          </Text>
-          <Text style={[styles.teleValSmall, { color: theme.textPrimary }]}>
-            {assessment.pelvisStatus}
+            {guide.upAngle}
           </Text>
         </View>
       </View>
@@ -291,9 +417,17 @@ export function PostureCheckerScreen({ navigation }: Props) {
         ]}
       >
         <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
-          Alignment Feedback
+          Form Cues &amp; Observations
         </Text>
-        {assessment.cues.map((cue, idx) => (
+        {poseResult?.observations?.map((obs, idx) => (
+          <View key={`obs-${idx}`} style={styles.cueRow}>
+            <Ionicons name="time-outline" size={16} color={theme.accent} />
+            <Text style={[styles.cueText, { color: theme.textPrimary }]}>
+              {obs.timestamp_sec}s — {obs.observation}
+            </Text>
+          </View>
+        ))}
+        {displayCues.map((cue, idx) => (
           <View key={idx} style={styles.cueRow}>
             <Ionicons name="checkmark-circle" size={16} color={theme.accent} />
             <Text style={[styles.cueText, { color: theme.textSecondary }]}>
@@ -310,9 +444,9 @@ export function PostureCheckerScreen({ navigation }: Props) {
         ]}
       >
         <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
-          Corrective Drills
+          Warmup &amp; Mobility Drills
         </Text>
-        {assessment.stretches.map((st) => (
+        {guide.drills.map((st) => (
           <View
             key={st.name}
             style={[
@@ -369,12 +503,12 @@ const styles = StyleSheet.create({
   },
   modeTab: {
     flex: 1,
-    paddingVertical: 8,
+    paddingVertical: 9,
     borderRadius: RADIUS.pill,
     alignItems: 'center',
   },
   modeText: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '700',
   },
   canvasCard: {
@@ -384,6 +518,11 @@ const styles = StyleSheet.create({
     padding: SPACING.lg,
     marginBottom: SPACING.md,
     gap: SPACING.md,
+  },
+  cameraStage: {
+    height: 220,
+    borderRadius: RADIUS.lg,
+    overflow: 'hidden',
   },
   skeletonStage: {
     flexDirection: 'row',
@@ -396,7 +535,7 @@ const styles = StyleSheet.create({
   scoreCol: {
     alignItems: 'center',
     gap: SPACING.sm,
-    maxWidth: 120,
+    maxWidth: 125,
   },
   scoreVal: {
     fontSize: 24,
@@ -420,6 +559,11 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '800',
   },
+  statusMsg: {
+    fontSize: 12,
+    textAlign: 'center',
+    lineHeight: 17,
+  },
   telemetryRow: {
     flexDirection: 'row',
     gap: SPACING.sm,
@@ -433,14 +577,9 @@ const styles = StyleSheet.create({
   },
   teleLabel: { fontSize: 11 },
   teleVal: {
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: '800',
     marginTop: 4,
-  },
-  teleValSmall: {
-    fontSize: 12,
-    fontWeight: '700',
-    marginTop: 6,
   },
   sectionCard: {
     borderRadius: RADIUS.xl,

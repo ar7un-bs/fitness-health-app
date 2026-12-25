@@ -1,5 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
+  Alert,
   StyleSheet,
   Text,
   TextInput,
@@ -11,11 +12,12 @@ import { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { MainTabParamList, RootStackParamList } from '../types/navigation';
-import { MealCategory } from '../types/health';
+import { BackendFoodItem, MealCategory } from '../types/health';
 import { RADIUS, SPACING } from '../theme/colors';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { RingProgress } from '../components/RingProgress';
 import { useAppContext } from '../context/AppContext';
+import { apiSearchFoods } from '../services/backendApi';
 
 type DietNavProp = CompositeNavigationProp<
   BottomTabNavigationProp<MainTabParamList, 'DietPlan'>,
@@ -24,12 +26,46 @@ type DietNavProp = CompositeNavigationProp<
 
 export function DietPlanScreen() {
   const navigation = useNavigation<DietNavProp>();
-  const { theme, profile, meals, toggleMealCompleted, addCustomMeal } =
-    useAppContext();
+  const {
+    theme,
+    isDemoSession,
+    profile,
+    activePlan,
+    curatedFoods,
+    meals,
+    toggleMealCompleted,
+    deleteMealEntry,
+    addCustomMeal,
+  } = useAppContext();
+
   const [showAddForm, setShowAddForm] = useState(false);
   const [mealName, setMealName] = useState('');
   const [mealCalories, setMealCalories] = useState('320');
   const [mealCategory, setMealCategory] = useState<MealCategory>('Snack');
+  const [foodQuery, setFoodQuery] = useState('');
+  const [foodResults, setFoodResults] = useState<BackendFoodItem[]>([]);
+  const [loggingId, setLoggingId] = useState<string | null>(null);
+
+  useEffect(() => {
+    setFoodResults(curatedFoods);
+  }, [curatedFoods]);
+
+  useEffect(() => {
+    if (isDemoSession || !showAddForm) return;
+    let active = true;
+    const timer = setTimeout(async () => {
+      try {
+        const list = await apiSearchFoods(foodQuery);
+        if (active) setFoodResults(list);
+      } catch {
+        // keep cached curatedFoods
+      }
+    }, 200);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [foodQuery, isDemoSession, showAddForm]);
 
   const totals = useMemo(() => {
     const logged = meals.filter((m) => m.completed);
@@ -41,21 +77,90 @@ export function DietPlanScreen() {
     };
   }, [meals]);
 
-  const calorieProgress = Math.min(1, totals.calories / profile.calorieGoal);
+  const plannedTodayMeals = useMemo(() => {
+    if (!activePlan?.plan_json?.days) return [];
+    const jsDay = new Date().getDay();
+    const pyIdx = jsDay === 0 ? 6 : jsDay - 1;
+    const dayObj =
+      activePlan.plan_json.days.find((d) => d.day_index === pyIdx) ||
+      activePlan.plan_json.days[0];
+    if (!dayObj?.meals) return [];
+    return (['breakfast', 'lunch', 'snack', 'dinner'] as const)
+      .filter((key) => Boolean(dayObj.meals[key]))
+      .map((key) => ({
+        key,
+        category: (key.charAt(0).toUpperCase() + key.slice(1)) as MealCategory,
+        ...dayObj.meals[key],
+      }));
+  }, [activePlan]);
 
-  const handleQuickAdd = () => {
+  const calorieProgress = Math.min(
+    1,
+    totals.calories / Math.max(1, profile.calorieGoal)
+  );
+
+  const handleQuickAdd = async () => {
     if (!mealName.trim()) return;
     const cal = Math.max(50, parseInt(mealCalories, 10) || 250);
-    addCustomMeal({
-      name: mealName.trim(),
-      category: mealCategory,
-      calories: cal,
-      proteinG: Math.round((cal * 0.25) / 4),
-      carbsG: Math.round((cal * 0.45) / 4),
-      fatG: Math.round((cal * 0.3) / 9),
-    });
-    setMealName('');
-    setShowAddForm(false);
+    try {
+      await addCustomMeal({
+        name: mealName.trim(),
+        category: mealCategory,
+        calories: cal,
+        proteinG: Math.round((cal * 0.25) / 4),
+        carbsG: Math.round((cal * 0.45) / 4),
+        fatG: Math.round((cal * 0.3) / 9),
+      });
+      setMealName('');
+      setShowAddForm(false);
+    } catch {
+      Alert.alert('Meal Log Failed', 'Could not save meal to backend.');
+    }
+  };
+
+  const handleLogFoodFromDataset = async (food: BackendFoodItem) => {
+    setLoggingId(food.id);
+    try {
+      const amountG = Math.max(100, Math.round(food.reference_grams || 150));
+      const factor = amountG / Math.max(1, food.reference_grams || 100);
+      await addCustomMeal({
+        foodId: food.id,
+        name: food.name,
+        category: mealCategory,
+        amountG,
+        calories: Math.round(food.calories_per_ref * factor),
+        proteinG: Math.round(food.protein_g * factor),
+        carbsG: Math.round(food.carbs_g * factor),
+        fatG: Math.round(food.fats_g * factor),
+        source: 'curated',
+      });
+      setShowAddForm(false);
+    } catch {
+      Alert.alert('Meal Log Failed', 'Could not save food item to backend.');
+    } finally {
+      setLoggingId(null);
+    }
+  };
+
+  const handleLogPlannedMeal = async (pm: (typeof plannedTodayMeals)[number]) => {
+    setLoggingId(pm.key);
+    try {
+      await addCustomMeal({
+        foodId: pm.food_id,
+        name: pm.name,
+        category: pm.category,
+        amountG: pm.amount_g,
+        calories: Math.round(pm.calories),
+        proteinG: Math.round(pm.protein_g),
+        carbsG: Math.round(pm.carbs_g),
+        fatG: Math.round(pm.fats_g),
+        source: 'curated',
+      });
+    } catch {
+      Alert.alert('Meal Log Failed', 'Could not log planned meal.');
+    } finally {
+      setLoggingId(null);
+    }
   };
 
   return (
@@ -113,21 +218,71 @@ export function DietPlanScreen() {
           <MacroBar
             label="Carbs"
             value={totals.carbs}
-            target={240}
+            target={profile.carbsGoalG}
             color={theme.barMuted}
           />
           <MacroBar
             label="Fats"
             value={totals.fat}
-            target={75}
+            target={profile.fatGoalG}
             color={theme.textSecondary}
           />
         </View>
       </View>
 
+      {plannedTodayMeals.length > 0 ? (
+        <View style={styles.planSection}>
+          <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
+            Recommended Today
+          </Text>
+          <View style={styles.mealsList}>
+            {plannedTodayMeals.map((pm) => (
+              <View
+                key={pm.key}
+                style={[
+                  styles.planCard,
+                  {
+                    backgroundColor: theme.surface,
+                    borderColor: theme.border,
+                  },
+                ]}
+              >
+                <View style={styles.mealInfo}>
+                  <Text
+                    style={[styles.mealCat, { color: theme.textSecondary }]}
+                  >
+                    {pm.category} • {Math.round(pm.amount_g)}g
+                  </Text>
+                  <Text style={[styles.mealName, { color: theme.textPrimary }]}>
+                    {pm.name}
+                  </Text>
+                  <Text
+                    style={[styles.mealMacros, { color: theme.textSecondary }]}
+                  >
+                    {Math.round(pm.calories)} kcal • P {Math.round(pm.protein_g)}
+                    g • C {Math.round(pm.carbs_g)}g • F {Math.round(pm.fats_g)}g
+                  </Text>
+                </View>
+                <TouchableOpacity
+                  style={[styles.logPlanBtn, { backgroundColor: theme.accent }]}
+                  onPress={() => handleLogPlannedMeal(pm)}
+                  disabled={loggingId === pm.key}
+                >
+                  <Text
+                    style={[styles.logPlanText, { color: theme.onAccent }]}
+                  >
+                    {loggingId === pm.key ? '...' : 'Log'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            ))}
+          </View>
+        </View>
+      ) : null}
+
       <View style={styles.sectionHeader}>
         <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
-          Today&apos;s Meals
+          Logged Meals
         </Text>
         <TouchableOpacity
           style={[styles.addBtn, { backgroundColor: theme.contrastBg }]}
@@ -151,6 +306,99 @@ export function DietPlanScreen() {
             { backgroundColor: theme.surface, borderColor: theme.border },
           ]}
         >
+          <View style={styles.catRow}>
+            {(['Breakfast', 'Lunch', 'Snack', 'Dinner'] as const).map((cat) => {
+              const active = mealCategory === cat;
+              return (
+                <TouchableOpacity
+                  key={cat}
+                  style={[
+                    styles.catChip,
+                    {
+                      backgroundColor: active
+                        ? theme.contrastBg
+                        : theme.bgElevated,
+                    },
+                  ]}
+                  onPress={() => setMealCategory(cat)}
+                >
+                  <Text
+                    style={[
+                      styles.catChipText,
+                      {
+                        color: active
+                          ? theme.onContrast
+                          : theme.textSecondary,
+                      },
+                    ]}
+                  >
+                    {cat}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          {!isDemoSession ? (
+            <View style={styles.datasetSearchBlock}>
+              <TextInput
+                value={foodQuery}
+                onChangeText={setFoodQuery}
+                placeholder="Search curated foods (e.g. Idli, Paneer, Chicken)"
+                placeholderTextColor={theme.textMuted}
+                style={[
+                  styles.input,
+                  {
+                    backgroundColor: theme.bgElevated,
+                    borderColor: theme.border,
+                    color: theme.textPrimary,
+                  },
+                ]}
+              />
+              {foodResults.slice(0, 4).map((f) => (
+                <TouchableOpacity
+                  key={f.id}
+                  style={[
+                    styles.foodResultRow,
+                    {
+                      backgroundColor: theme.bgElevated,
+                      borderColor: theme.border,
+                    },
+                  ]}
+                  onPress={() => handleLogFoodFromDataset(f)}
+                  disabled={loggingId === f.id}
+                >
+                  <View style={{ flex: 1 }}>
+                    <Text
+                      style={[
+                        styles.foodResultName,
+                        { color: theme.textPrimary },
+                      ]}
+                    >
+                      {f.name}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.foodResultMeta,
+                        { color: theme.textSecondary },
+                      ]}
+                    >
+                      {Math.round(f.calories_per_ref)} kcal / {f.reference_grams}g
+                      • P {f.protein_g}g
+                    </Text>
+                  </View>
+                  <Text style={[styles.addFoodTag, { color: theme.accent }]}>
+                    {loggingId === f.id ? '...' : '+ Add'}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          ) : null}
+
+          <Text style={[styles.customDivider, { color: theme.textMuted }]}>
+            OR ENTER CUSTOM MEAL
+          </Text>
+
           <TextInput
             value={mealName}
             onChangeText={setMealName}
@@ -191,96 +439,95 @@ export function DietPlanScreen() {
               </Text>
             </TouchableOpacity>
           </View>
-          <View style={styles.catRow}>
-            {(['Breakfast', 'Lunch', 'Snack', 'Dinner'] as const).map((cat) => {
-              const active = mealCategory === cat;
-              return (
-                <TouchableOpacity
-                  key={cat}
-                  style={[
-                    styles.catChip,
-                    {
-                      backgroundColor: active
-                        ? theme.contrastBg
-                        : theme.bgElevated,
-                    },
-                  ]}
-                  onPress={() => setMealCategory(cat)}
-                >
-                  <Text
-                    style={[
-                      styles.catChipText,
-                      {
-                        color: active
-                          ? theme.onContrast
-                          : theme.textSecondary,
-                      },
-                    ]}
-                  >
-                    {cat}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
         </View>
       ) : null}
 
       <View style={styles.mealsList}>
-        {meals.map((meal) => (
-          <TouchableOpacity
-            key={meal.id}
+        {meals.length === 0 ? (
+          <View
             style={[
-              styles.mealCard,
-              {
-                backgroundColor: theme.surface,
-                borderColor: meal.completed ? theme.accent : theme.border,
-              },
+              styles.emptyCard,
+              { backgroundColor: theme.surface, borderColor: theme.border },
             ]}
-            onPress={() => toggleMealCompleted(meal.id)}
-            activeOpacity={0.82}
           >
-            <View style={styles.mealLeft}>
-              <View
-                style={[
-                  styles.checkBox,
-                  { borderColor: theme.borderLight },
-                  meal.completed && {
-                    backgroundColor: theme.accent,
-                    borderColor: theme.accent,
-                  },
-                ]}
-              >
-                {meal.completed ? (
-                  <Ionicons name="checkmark" size={14} color={theme.onAccent} />
-                ) : null}
-              </View>
-              <View style={styles.mealInfo}>
-                <View style={styles.mealTop}>
-                  <Text
-                    style={[styles.mealCat, { color: theme.textSecondary }]}
-                  >
-                    {meal.category}
+            <Text style={[styles.emptyText, { color: theme.textSecondary }]}>
+              No meals logged yet today. Tap Log above or use Food Scanner.
+            </Text>
+          </View>
+        ) : (
+          meals.map((meal) => (
+            <TouchableOpacity
+              key={meal.id}
+              style={[
+                styles.mealCard,
+                {
+                  backgroundColor: theme.surface,
+                  borderColor: meal.completed ? theme.accent : theme.border,
+                },
+              ]}
+              onPress={() => toggleMealCompleted(meal.id)}
+              activeOpacity={0.82}
+            >
+              <View style={styles.mealLeft}>
+                <View
+                  style={[
+                    styles.checkBox,
+                    { borderColor: theme.borderLight },
+                    meal.completed && {
+                      backgroundColor: theme.accent,
+                      borderColor: theme.accent,
+                    },
+                  ]}
+                >
+                  {meal.completed ? (
+                    <Ionicons
+                      name="checkmark"
+                      size={14}
+                      color={theme.onAccent}
+                    />
+                  ) : null}
+                </View>
+                <View style={styles.mealInfo}>
+                  <View style={styles.mealTop}>
+                    <Text
+                      style={[styles.mealCat, { color: theme.textSecondary }]}
+                    >
+                      {meal.category}
+                    </Text>
+                    <Text style={[styles.mealTime, { color: theme.textMuted }]}>
+                      {meal.time}
+                    </Text>
+                  </View>
+                  <Text style={[styles.mealName, { color: theme.textPrimary }]}>
+                    {meal.name}
                   </Text>
-                  <Text style={[styles.mealTime, { color: theme.textMuted }]}>
-                    {meal.time}
+                  <Text
+                    style={[styles.mealMacros, { color: theme.textSecondary }]}
+                  >
+                    P {meal.proteinG}g • C {meal.carbsG}g • F {meal.fatG}g
                   </Text>
                 </View>
-                <Text style={[styles.mealName, { color: theme.textPrimary }]}>
-                  {meal.name}
-                </Text>
-                <Text
-                  style={[styles.mealMacros, { color: theme.textSecondary }]}
-                >
-                  P {meal.proteinG}g • C {meal.carbsG}g • F {meal.fatG}g
-                </Text>
               </View>
-            </View>
-            <Text style={[styles.mealCal, { color: theme.textPrimary }]}>
-              {meal.calories} kcal
-            </Text>
-          </TouchableOpacity>
-        ))}
+              <View style={styles.mealRightCol}>
+                <Text style={[styles.mealCal, { color: theme.textPrimary }]}>
+                  {meal.calories} kcal
+                </Text>
+                {!isDemoSession ? (
+                  <TouchableOpacity
+                    onPress={() => deleteMealEntry(meal.id)}
+                    hitSlop={8}
+                  >
+                    <Ionicons
+                      name="trash-outline"
+                      size={15}
+                      color={theme.textMuted}
+                    />
+                  </TouchableOpacity>
+                ) : null}
+              </View>
+            </TouchableOpacity>
+          ))
+        )}
       </View>
     </ScreenContainer>
   );
@@ -298,7 +545,7 @@ function MacroBar({
   color: string;
 }) {
   const { theme } = useAppContext();
-  const pct = Math.min(100, Math.round((value / target) * 100));
+  const pct = Math.min(100, Math.round((value / Math.max(1, target)) * 100));
   return (
     <View style={styles.macroRow}>
       <View style={styles.macroLabels}>
@@ -376,6 +623,28 @@ const styles = StyleSheet.create({
     height: '100%',
     borderRadius: 3,
   },
+  planSection: {
+    marginBottom: SPACING.xl,
+    gap: SPACING.sm,
+  },
+  planCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderWidth: 1,
+    borderRadius: RADIUS.lg,
+    padding: SPACING.md,
+    gap: SPACING.md,
+  },
+  logPlanBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: RADIUS.pill,
+  },
+  logPlanText: {
+    fontSize: 12,
+    fontWeight: '800',
+  },
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -404,6 +673,37 @@ const styles = StyleSheet.create({
     padding: SPACING.md,
     gap: SPACING.sm,
     marginBottom: SPACING.md,
+  },
+  datasetSearchBlock: {
+    gap: 6,
+  },
+  foodResultRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderRadius: RADIUS.sm,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: 9,
+    gap: SPACING.sm,
+  },
+  foodResultName: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  foodResultMeta: {
+    fontSize: 11,
+    marginTop: 1,
+  },
+  addFoodTag: {
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  customDivider: {
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 0.7,
+    textAlign: 'center',
+    marginTop: 4,
   },
   input: {
     borderWidth: 1,
@@ -440,6 +740,16 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   mealsList: { gap: SPACING.sm },
+  emptyCard: {
+    borderWidth: 1,
+    borderRadius: RADIUS.lg,
+    padding: SPACING.lg,
+    alignItems: 'center',
+  },
+  emptyText: {
+    fontSize: 13,
+    textAlign: 'center',
+  },
   mealCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -482,9 +792,13 @@ const styles = StyleSheet.create({
     fontSize: 11,
     marginTop: 2,
   },
+  mealRightCol: {
+    alignItems: 'flex-end',
+    gap: 6,
+    marginLeft: SPACING.sm,
+  },
   mealCal: {
     fontSize: 13,
     fontWeight: '800',
-    marginLeft: SPACING.sm,
   },
 });

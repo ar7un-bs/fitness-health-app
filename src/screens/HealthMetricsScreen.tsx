@@ -5,109 +5,157 @@ import { RootStackParamList } from '../types/navigation';
 import { RADIUS, SPACING } from '../theme/colors';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { SegmentedControl } from '../components/SegmentedControl';
-import { SparklineChart } from '../components/SparklineChart';
-import { HEALTH_METRICS_SERIES } from '../data/mockData';
 import { useAppContext } from '../context/AppContext';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'HealthMetrics'>;
-type RangeKey = keyof typeof HEALTH_METRICS_SERIES;
-type SectionTab = 'Overview' | 'Biometrics' | 'Readiness';
+type SectionTab = 'Targets' | 'Body' | 'Guidance';
 
 export function HealthMetricsScreen({ navigation }: Props) {
-  const { theme, profile } = useAppContext();
-  const [range, setRange] = useState<RangeKey>('Today');
-  const [sectionTab, setSectionTab] = useState<SectionTab>('Overview');
+  const { theme, profile, metricsSummary } = useAppContext();
+  const [sectionTab, setSectionTab] = useState<SectionTab>('Targets');
 
-  const currentData = HEALTH_METRICS_SERIES[range];
-
-  const bmi = useMemo(() => {
+  const computedBmi = useMemo(() => {
+    if (metricsSummary?.bmi != null) return metricsSummary.bmi.toFixed(1);
     const hMeters = profile.heightCm / 100;
-    return (profile.weightKg / (hMeters * hMeters)).toFixed(1);
-  }, [profile.heightCm, profile.weightKg]);
+    return (profile.weightKg / Math.max(0.5, hMeters * hMeters)).toFixed(1);
+  }, [metricsSummary, profile.heightCm, profile.weightKg]);
+
+  const bmrDisplay =
+    metricsSummary?.bmr != null ? `${Math.round(metricsSummary.bmr)} kcal` : '—';
+  const tdeeDisplay =
+    metricsSummary?.tdee != null ? `${Math.round(metricsSummary.tdee)} kcal` : '—';
+  const calTarget =
+    metricsSummary?.daily_calorie_target ?? profile.calorieGoal;
 
   const tableRows = useMemo(() => {
-    if (sectionTab === 'Overview') {
+    if (sectionTab === 'Targets') {
       return [
-        { label: 'Resting Heart Rate', value: `${currentData.restingHr} bpm` },
-        { label: 'HRV Recovery', value: `${currentData.hrvMs} ms` },
-        { label: 'Blood Oxygen (SpO2)', value: `${currentData.spo2}%` },
-        { label: 'Blood Pressure', value: `${currentData.bp} mmHg` },
+        { label: 'Daily Calorie Target', value: `${calTarget} kcal` },
+        { label: 'Protein Target', value: `${profile.proteinGoalG} g` },
+        { label: 'Carbs Target', value: `${profile.carbsGoalG} g` },
+        { label: 'Fats Target', value: `${profile.fatGoalG} g` },
+        {
+          label: 'Hydration Target',
+          value: `${((metricsSummary?.water_target_ml ?? profile.waterGoalMl) / 1000).toFixed(2)} L`,
+        },
+        {
+          label: 'Sleep Target',
+          value: `${metricsSummary?.sleep_target_hours ?? profile.sleepGoalHours} hrs`,
+        },
       ];
     }
-    if (sectionTab === 'Biometrics') {
+    if (sectionTab === 'Body') {
       return [
-        { label: 'Body Mass Index', value: `${bmi} BMI` },
-        { label: 'Body Fat Estimate', value: `${currentData.bodyFatPct}%` },
-        { label: 'Height / Weight', value: `${profile.heightCm} cm / ${profile.weightKg} kg` },
-        { label: 'Target Activity', value: profile.activityLevel },
+        { label: 'Body Mass Index (BMI)', value: computedBmi },
+        { label: 'Basal Metabolic Rate (BMR)', value: bmrDisplay },
+        { label: 'Total Daily Energy (TDEE)', value: tdeeDisplay },
+        {
+          label: 'Height / Weight',
+          value: `${profile.heightCm} cm / ${profile.weightKg} kg`,
+        },
+        { label: 'Activity Level', value: profile.activityLevel },
       ];
     }
     return [
-      { label: 'Readiness Score', value: `${currentData.readiness} / 100` },
-      { label: 'Autonomic Balance', value: 'Optimal' },
-      { label: 'Training Recommendation', value: 'High Intensity OK' },
-      { label: 'Recovery Window', value: '8h Sleep Target' },
+      {
+        label: 'Plan Eligibility',
+        value: metricsSummary
+          ? metricsSummary.is_eligible
+            ? 'Eligible'
+            : 'General Wellness Only'
+          : 'Standard',
+      },
+      {
+        label: 'Rule Engine Version',
+        value: metricsSummary?.rule_version ?? 'v1.0.0',
+      },
+      { label: 'Diet Setting', value: profile.dietPreference },
+      { label: 'Workout Level', value: profile.workoutLevel },
     ];
-  }, [bmi, currentData, profile.activityLevel, profile.heightCm, profile.weightKg, sectionTab]);
+  }, [
+    bmrDisplay,
+    calTarget,
+    computedBmi,
+    metricsSummary,
+    profile,
+    sectionTab,
+    tdeeDisplay,
+  ]);
 
   return (
     <ScreenContainer
       title="Health Metrics"
-      subtitle="Cardiovascular & biometric telemetry"
+      subtitle="Mifflin-St Jeor calculations & daily targets"
       onBack={() => navigation.goBack()}
       showThemeToggle
     >
-      {/* Chart Panel matching Screen 2 of reference */}
       <View
         style={[
-          styles.chartCard,
+          styles.heroCard,
           { backgroundColor: theme.surface, borderColor: theme.border },
         ]}
       >
-        <View style={styles.chartHeader}>
+        <View style={styles.heroTop}>
           <View>
-            <Text style={[styles.metricTitle, { color: theme.textPrimary }]}>
-              Heart Rate
+            <Text style={[styles.eyebrow, { color: theme.textSecondary }]}>
+              DAILY ENERGY TARGET
             </Text>
-            <Text style={[styles.metricSub, { color: theme.textSecondary }]}>
-              Resting {currentData.restingHr} bpm • Readiness {currentData.readiness}%
+            <Text style={[styles.bigCal, { color: theme.textPrimary }]}>
+              {calTarget} kcal
             </Text>
           </View>
-          <View style={styles.valueCol}>
-            <Text style={[styles.bigReading, { color: theme.textPrimary }]}>
-              72 bpm
-            </Text>
-            <Text style={[styles.readingDelta, { color: theme.accent }]}>
-              +4 ms HRV
+          <View style={[styles.bmiPill, { backgroundColor: theme.accent }]}>
+            <Text style={[styles.bmiText, { color: theme.onAccent }]}>
+              BMI {computedBmi}
             </Text>
           </View>
         </View>
 
-        <SparklineChart
-          values={currentData.heartRate}
-          labels={currentData.labels}
-          color={theme.textPrimary}
-        />
+        <View style={styles.statStrip}>
+          <View
+            style={[
+              styles.statBox,
+              { backgroundColor: theme.bgElevated, borderColor: theme.border },
+            ]}
+          >
+            <Text style={[styles.statLabel, { color: theme.textSecondary }]}>
+              BMR
+            </Text>
+            <Text style={[styles.statVal, { color: theme.textPrimary }]}>
+              {bmrDisplay}
+            </Text>
+          </View>
+          <View
+            style={[
+              styles.statBox,
+              { backgroundColor: theme.bgElevated, borderColor: theme.border },
+            ]}
+          >
+            <Text style={[styles.statLabel, { color: theme.textSecondary }]}>
+              TDEE
+            </Text>
+            <Text style={[styles.statVal, { color: theme.textPrimary }]}>
+              {tdeeDisplay}
+            </Text>
+          </View>
+        </View>
 
-        <SegmentedControl
-          options={['Today', '7D', '30D'] as const}
-          value={range}
-          onChange={setRange}
-          variant="contrast"
-        />
+        {metricsSummary?.note ? (
+          <Text style={[styles.noteText, { color: theme.textMuted }]}>
+            {metricsSummary.note}
+          </Text>
+        ) : null}
       </View>
 
-      {/* Section Tabs (Overview / Biometrics / Readiness) */}
       <View style={styles.pillTabsWrap}>
         <SegmentedControl
-          options={['Overview', 'Biometrics', 'Readiness'] as const}
+          options={['Targets', 'Body', 'Guidance'] as const}
           value={sectionTab}
           onChange={setSectionTab}
           variant="accent"
         />
       </View>
 
-      {/* Hairline Key-Value Data Table */}
       <View
         style={[
           styles.tableCard,
@@ -135,22 +183,23 @@ export function HealthMetricsScreen({ navigation }: Props) {
         ))}
       </View>
 
-      {/* Dual Bottom CTAs */}
       <View style={styles.dualFooter}>
         <TouchableOpacity
           style={[styles.btnPrimary, { backgroundColor: theme.accent }]}
           onPress={() => navigation.navigate('WaterSleep')}
         >
           <Text style={[styles.btnPrimaryText, { color: theme.onAccent }]}>
-            Water & Sleep
+            Water &amp; Sleep
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
           style={[styles.btnSecondary, { backgroundColor: theme.contrastBg }]}
-          onPress={() => navigation.navigate('PostureChecker')}
+          onPress={() =>
+            navigation.navigate('ProfileSetup', { isEditing: true })
+          }
         >
           <Text style={[styles.btnSecondaryText, { color: theme.onContrast }]}>
-            Posture Check
+            Update Profile
           </Text>
         </TouchableOpacity>
       </View>
@@ -159,37 +208,60 @@ export function HealthMetricsScreen({ navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
-  chartCard: {
+  heroCard: {
     borderRadius: RADIUS.xl,
     borderWidth: 1,
     padding: SPACING.lg,
     marginBottom: SPACING.lg,
     gap: SPACING.md,
   },
-  chartHeader: {
+  heroTop: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
   },
-  metricTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-  },
-  metricSub: {
-    fontSize: 12,
-    marginTop: 2,
-  },
-  valueCol: {
-    alignItems: 'flex-end',
-  },
-  bigReading: {
-    fontSize: 20,
-    fontWeight: '800',
-  },
-  readingDelta: {
+  eyebrow: {
     fontSize: 11,
     fontWeight: '700',
+    letterSpacing: 0.8,
+  },
+  bigCal: {
+    fontSize: 30,
+    fontWeight: '800',
+    letterSpacing: -0.8,
     marginTop: 2,
+  },
+  bmiPill: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: RADIUS.pill,
+  },
+  bmiText: {
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  statStrip: {
+    flexDirection: 'row',
+    gap: SPACING.sm,
+  },
+  statBox: {
+    flex: 1,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    padding: SPACING.md,
+  },
+  statLabel: {
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  statVal: {
+    fontSize: 16,
+    fontWeight: '800',
+    marginTop: 3,
+  },
+  noteText: {
+    fontSize: 11,
+    lineHeight: 16,
   },
   pillTabsWrap: {
     marginBottom: SPACING.lg,
@@ -204,7 +276,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: SPACING.lg,
+    paddingVertical: SPACING.md + 2,
   },
   tableLabel: {
     fontSize: 13,
@@ -213,6 +285,7 @@ const styles = StyleSheet.create({
   tableValue: {
     fontSize: 14,
     fontWeight: '700',
+    textTransform: 'capitalize',
   },
   dualFooter: {
     flexDirection: 'row',

@@ -79,16 +79,16 @@ export function MenuHubScreen() {
         items={[
           {
             title: 'Food Scanner',
-            subtitle: 'Meal plate AI & barcode macro lookup',
+            subtitle: 'AI meal photo & curated food lookup',
             icon: 'scan-outline',
             badge: 'Camera',
             onPress: () => navigation.navigate('FoodScanner'),
           },
           {
             title: 'Posture Checker',
-            subtitle: 'Standing, desk & squat alignment score',
+            subtitle: 'MediaPipe squat & push-up form check',
             icon: 'body-outline',
-            badge: '87/100',
+            badge: 'Video AI',
             onPress: () => navigation.navigate('PostureChecker'),
           },
         ]}
@@ -98,10 +98,17 @@ export function MenuHubScreen() {
         title="Vitals & Recovery"
         items={[
           {
+            title: 'Health Metrics',
+            subtitle: 'BMI, BMR, TDEE & macro targets',
+            icon: 'pulse-outline',
+            badge: `BMI ${bmi}`,
+            onPress: () => navigation.navigate('HealthMetrics'),
+          },
+          {
             title: 'Water & Sleep',
-            subtitle: 'Hydration intake & sleep stage analysis',
+            subtitle: 'Hydration intake & sleep habit log',
             icon: 'water-outline',
-            badge: '7h 42m',
+            badge: 'Daily Log',
             onPress: () => navigation.navigate('WaterSleep'),
           },
         ]}

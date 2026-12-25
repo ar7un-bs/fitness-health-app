@@ -15,10 +15,17 @@ export const DEFAULT_USER_PROFILE: UserProfile = {
   weightKg: 72,
   goal: 'Build Muscle',
   activityLevel: 'Active',
+  dietPreference: 'any',
+  workoutLevel: 'beginner',
+  equipment: [],
+  restrictions: [],
   stepGoal: 10000,
   calorieGoal: 2350,
   waterGoalMl: 2750,
   proteinGoalG: 150,
+  carbsGoalG: 240,
+  fatGoalG: 75,
+  sleepGoalHours: 7.5,
 };
 
 export const INITIAL_MEALS: MealItem[] = [

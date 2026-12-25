@@ -145,7 +145,7 @@ async def create_meal(
 
 @router.get("/meals")
 async def list_meals(
-    date_param: date = Query(..., alias="date"),
+    date_param: date = Query(default_factory=date.today, alias="date"),
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
